@@ -1,0 +1,248 @@
+<?php
+/**
+ * Affiliates list table.
+ *
+ * @package WSAM
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+if ( ! class_exists( 'WP_List_Table' ) ) {
+	require_once ABSPATH . 'wp-admin/includes/class-wp-list-table.php';
+}
+
+/**
+ * Class WSAM_Affiliates_List_Table
+ */
+class WSAM_Affiliates_List_Table extends WP_List_Table {
+
+	/**
+	 * Constructor.
+	 */
+	public function __construct() {
+		parent::__construct(
+			array(
+				'singular' => 'affiliate',
+				'plural'   => 'affiliates',
+				'ajax'     => false,
+			)
+		);
+	}
+
+	/**
+	 * Columns.
+	 *
+	 * @return array
+	 */
+	public function get_columns() {
+		return array(
+			'cb'              => '<input type="checkbox" />',
+			'affiliate_code'  => __( 'Code', 'woocommerce-smart-affiliate-manager' ),
+			'user'            => __( 'User', 'woocommerce-smart-affiliate-manager' ),
+			'status'          => __( 'Status', 'woocommerce-smart-affiliate-manager' ),
+			'commission'      => __( 'Commission', 'woocommerce-smart-affiliate-manager' ),
+			'earnings'        => __( 'Approved Earnings', 'woocommerce-smart-affiliate-manager' ),
+			'created_at'      => __( 'Registered', 'woocommerce-smart-affiliate-manager' ),
+		);
+	}
+
+	/**
+	 * Sortable columns.
+	 *
+	 * @return array
+	 */
+	protected function get_sortable_columns() {
+		return array(
+			'created_at' => array( 'created_at', true ),
+			'status'     => array( 'status', false ),
+		);
+	}
+
+	/**
+	 * Checkbox column.
+	 *
+	 * @param object $item Row.
+	 * @return string
+	 */
+	protected function column_cb( $item ) {
+		return sprintf( '<input type="checkbox" name="affiliate_ids[]" value="%d" />', (int) $item->id );
+	}
+
+	/**
+	 * Code column with row actions.
+	 *
+	 * @param object $item Row.
+	 * @return string
+	 */
+	protected function column_affiliate_code( $item ) {
+		$base = admin_url( 'admin.php?page=wsam-affiliates' );
+		$edit = add_query_arg(
+			array(
+				'action'  => 'edit',
+				'id'      => $item->id,
+			),
+			$base
+		);
+
+		$actions = array(
+			'edit' => sprintf( '<a href="%s">%s</a>', esc_url( $edit ), esc_html__( 'Edit', 'woocommerce-smart-affiliate-manager' ) ),
+		);
+
+		if ( 'approved' !== $item->status ) {
+			$actions['approve'] = $this->action_link( 'approve', $item->id, __( 'Approve', 'woocommerce-smart-affiliate-manager' ) );
+		}
+		if ( 'rejected' !== $item->status ) {
+			$actions['reject'] = $this->action_link( 'reject', $item->id, __( 'Reject', 'woocommerce-smart-affiliate-manager' ) );
+		}
+		if ( 'suspended' !== $item->status ) {
+			$actions['suspend'] = $this->action_link( 'suspend', $item->id, __( 'Suspend', 'woocommerce-smart-affiliate-manager' ) );
+		}
+		$actions['delete'] = $this->action_link( 'delete', $item->id, __( 'Delete', 'woocommerce-smart-affiliate-manager' ), true );
+
+		return sprintf( '<strong>%s</strong> %s', esc_html( $item->affiliate_code ), $this->row_actions( $actions ) );
+	}
+
+	/**
+	 * Build a nonce-protected action link.
+	 *
+	 * @param string $action  Action key.
+	 * @param int    $id      Affiliate id.
+	 * @param string $label   Link label.
+	 * @param bool   $confirm Add JS confirm.
+	 * @return string
+	 */
+	private function action_link( $action, $id, $label, $confirm = false ) {
+		$url = wp_nonce_url(
+			add_query_arg(
+				array(
+					'page'         => 'wsam-affiliates',
+					'wsam_action'  => $action,
+					'affiliate_id' => $id,
+				),
+				admin_url( 'admin.php' )
+			),
+			'wsam_affiliate_action_' . $id
+		);
+		$onclick = $confirm ? ' onclick="return confirm(\'' . esc_js( __( 'Are you sure?', 'woocommerce-smart-affiliate-manager' ) ) . '\');"' : '';
+		return sprintf( '<a href="%s"%s>%s</a>', esc_url( $url ), $onclick, esc_html( $label ) );
+	}
+
+	/**
+	 * User column.
+	 *
+	 * @param object $item Row.
+	 * @return string
+	 */
+	protected function column_user( $item ) {
+		$user = get_userdata( $item->user_id );
+		if ( ! $user ) {
+			return '&mdash;';
+		}
+		return esc_html( $user->display_name ) . '<br><small>' . esc_html( $user->user_email ) . '</small>';
+	}
+
+	/**
+	 * Status column.
+	 *
+	 * @param object $item Row.
+	 * @return string
+	 */
+	protected function column_status( $item ) {
+		$colors = array(
+			'approved'  => '#008a20',
+			'pending'   => '#996800',
+			'rejected'  => '#b32d2e',
+			'suspended' => '#646970',
+		);
+		$color = isset( $colors[ $item->status ] ) ? $colors[ $item->status ] : '#646970';
+		return sprintf( '<span style="color:%s;font-weight:600;">%s</span>', esc_attr( $color ), esc_html( ucfirst( $item->status ) ) );
+	}
+
+	/**
+	 * Commission column.
+	 *
+	 * @param object $item Row.
+	 * @return string
+	 */
+	protected function column_commission( $item ) {
+		if ( 'percentage' === $item->commission_type ) {
+			return esc_html( rtrim( rtrim( number_format( (float) $item->commission_rate, 2 ), '0' ), '.' ) ) . '%';
+		}
+		return wp_kses_post( wc_price( (float) $item->commission_rate ) );
+	}
+
+	/**
+	 * Earnings column.
+	 *
+	 * @param object $item Row.
+	 * @return string
+	 */
+	protected function column_earnings( $item ) {
+		$sum = ( new WSAM_Referral() )->sum_commission( $item->id, 'approved' );
+		return wp_kses_post( wc_price( $sum ) );
+	}
+
+	/**
+	 * Created column.
+	 *
+	 * @param object $item Row.
+	 * @return string
+	 */
+	protected function column_created_at( $item ) {
+		return esc_html( mysql2date( get_option( 'date_format' ), $item->created_at ) );
+	}
+
+	/**
+	 * Bulk actions.
+	 *
+	 * @return array
+	 */
+	protected function get_bulk_actions() {
+		return array(
+			'approve' => __( 'Approve', 'woocommerce-smart-affiliate-manager' ),
+			'reject'  => __( 'Reject', 'woocommerce-smart-affiliate-manager' ),
+			'suspend' => __( 'Suspend', 'woocommerce-smart-affiliate-manager' ),
+			'delete'  => __( 'Delete', 'woocommerce-smart-affiliate-manager' ),
+		);
+	}
+
+	/**
+	 * Prepare items.
+	 */
+	public function prepare_items() {
+		$model    = new WSAM_Affiliate();
+		$per_page = 20;
+		$page     = $this->get_pagenum();
+
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- read-only list filters.
+		$status  = isset( $_REQUEST['status'] ) ? sanitize_key( wp_unslash( $_REQUEST['status'] ) ) : '';
+		$search  = isset( $_REQUEST['s'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['s'] ) ) : '';
+		$orderby = isset( $_REQUEST['orderby'] ) ? sanitize_key( wp_unslash( $_REQUEST['orderby'] ) ) : 'created_at';
+		$order   = isset( $_REQUEST['order'] ) ? sanitize_key( wp_unslash( $_REQUEST['order'] ) ) : 'desc';
+		// phpcs:enable
+
+		$items = $model->query(
+			array(
+				'status'   => $status,
+				'search'   => $search,
+				'orderby'  => $orderby,
+				'order'    => $order,
+				'per_page' => $per_page,
+				'page'     => $page,
+			)
+		);
+		$total = $model->count( $status );
+
+		$this->items = $items;
+		$this->set_pagination_args(
+			array(
+				'total_items' => $total,
+				'per_page'    => $per_page,
+				'total_pages' => (int) ceil( $total / $per_page ),
+			)
+		);
+		$this->_column_headers = array( $this->get_columns(), array(), $this->get_sortable_columns() );
+	}
+}

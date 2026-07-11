@@ -1,0 +1,285 @@
+<?php
+/**
+ * Referral model & CRUD.
+ *
+ * @package WSAM
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Class WSAM_Referral
+ */
+class WSAM_Referral {
+
+	/**
+	 * Valid referral statuses.
+	 *
+	 * @return array
+	 */
+	public static function statuses() {
+		return array( 'pending', 'approved', 'rejected', 'paid' );
+	}
+
+	/**
+	 * Create a referral record.
+	 *
+	 * @param array $data Referral fields.
+	 * @return int|false
+	 */
+	public function create( array $data ) {
+		global $wpdb;
+		$table = WSAM_Database::referrals();
+		$now   = current_time( 'mysql' );
+
+		$defaults = array(
+			'affiliate_id'      => 0,
+			'order_id'          => 0,
+			'customer_id'       => 0,
+			'link_id'           => null,
+			'referral_source'   => 'cookie',
+			'referral_url'      => '',
+			'landing_page'      => '',
+			'product_id'        => null,
+			'category_id'       => null,
+			'commission_amount' => 0,
+			'order_total'       => 0,
+			'status'            => 'pending',
+			'flagged'           => 0,
+			'created_at'        => $now,
+			'updated_at'        => $now,
+		);
+		$data = wp_parse_args( $data, $defaults );
+
+		$result = $wpdb->insert(
+			$table,
+			array(
+				'affiliate_id'      => absint( $data['affiliate_id'] ),
+				'order_id'          => absint( $data['order_id'] ),
+				'customer_id'       => absint( $data['customer_id'] ),
+				'link_id'           => $data['link_id'] ? absint( $data['link_id'] ) : null,
+				'referral_source'   => sanitize_key( $data['referral_source'] ),
+				'referral_url'      => esc_url_raw( $data['referral_url'] ),
+				'landing_page'      => esc_url_raw( $data['landing_page'] ),
+				'product_id'        => $data['product_id'] ? absint( $data['product_id'] ) : null,
+				'category_id'       => $data['category_id'] ? absint( $data['category_id'] ) : null,
+				'commission_amount' => (float) $data['commission_amount'],
+				'order_total'       => (float) $data['order_total'],
+				'status'            => sanitize_key( $data['status'] ),
+				'flagged'           => $data['flagged'] ? 1 : 0,
+				'created_at'        => $data['created_at'],
+				'updated_at'        => $data['updated_at'],
+			),
+			array( '%d', '%d', '%d', '%d', '%s', '%s', '%s', '%d', '%d', '%f', '%f', '%s', '%d', '%s', '%s' )
+		);
+
+		if ( ! $result ) {
+			return false;
+		}
+		$id = (int) $wpdb->insert_id;
+
+		do_action( 'wsam_referral_created', $id, $data );
+		return $id;
+	}
+
+	/**
+	 * Update a referral.
+	 *
+	 * @param int   $id   Referral id.
+	 * @param array $data Fields.
+	 * @return bool
+	 */
+	public function update( $id, array $data ) {
+		global $wpdb;
+		$table   = WSAM_Database::referrals();
+		$fields  = array();
+		$formats = array();
+
+		$map = array(
+			'commission_amount' => '%f',
+			'order_total'       => '%f',
+			'status'            => '%s',
+			'flagged'           => '%d',
+		);
+		foreach ( $map as $key => $format ) {
+			if ( ! array_key_exists( $key, $data ) ) {
+				continue;
+			}
+			if ( 'status' === $key ) {
+				$fields[ $key ] = sanitize_key( $data[ $key ] );
+			} elseif ( 'flagged' === $key ) {
+				$fields[ $key ] = $data[ $key ] ? 1 : 0;
+			} else {
+				$fields[ $key ] = (float) $data[ $key ];
+			}
+			$formats[] = $format;
+		}
+		if ( empty( $fields ) ) {
+			return false;
+		}
+		$fields['updated_at'] = current_time( 'mysql' );
+		$formats[]            = '%s';
+
+		$result = $wpdb->update( $table, $fields, array( 'id' => absint( $id ) ), $formats, array( '%d' ) );
+		return false !== $result;
+	}
+
+	/**
+	 * Set referral status (and fire hook for notifications).
+	 *
+	 * @param int    $id     Referral id.
+	 * @param string $status New status.
+	 * @return bool
+	 */
+	public function set_status( $id, $status ) {
+		if ( ! in_array( $status, self::statuses(), true ) ) {
+			return false;
+		}
+		$ok = $this->update( $id, array( 'status' => $status ) );
+		if ( $ok ) {
+			do_action( 'wsam_referral_status_changed', absint( $id ), $status );
+		}
+		return $ok;
+	}
+
+	/**
+	 * Get referral by id.
+	 *
+	 * @param int $id Referral id.
+	 * @return object|null
+	 */
+	public function get( $id ) {
+		global $wpdb;
+		$table = WSAM_Database::referrals();
+		return $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", absint( $id ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL
+	}
+
+	/**
+	 * Get all referrals for an order.
+	 *
+	 * @param int $order_id Order id.
+	 * @return array
+	 */
+	public function get_by_order( $order_id ) {
+		global $wpdb;
+		$table = WSAM_Database::referrals();
+		return $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE order_id = %d", absint( $order_id ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL
+	}
+
+	/**
+	 * Query referrals with filters.
+	 *
+	 * @param array $args Query args.
+	 * @return array
+	 */
+	public function query( array $args = array() ) {
+		global $wpdb;
+		$table = WSAM_Database::referrals();
+
+		$args = wp_parse_args(
+			$args,
+			array(
+				'affiliate_id' => 0,
+				'status'       => '',
+				'date_from'    => '',
+				'date_to'      => '',
+				'orderby'      => 'created_at',
+				'order'        => 'DESC',
+				'per_page'     => 20,
+				'page'         => 1,
+				'ids_only'     => false,
+			)
+		);
+
+		$where  = 'WHERE 1=1';
+		$params = array();
+
+		if ( $args['affiliate_id'] ) {
+			$where   .= ' AND affiliate_id = %d';
+			$params[] = absint( $args['affiliate_id'] );
+		}
+		if ( $args['status'] && in_array( $args['status'], self::statuses(), true ) ) {
+			$where   .= ' AND status = %s';
+			$params[] = $args['status'];
+		}
+		if ( $args['date_from'] ) {
+			$where   .= ' AND created_at >= %s';
+			$params[] = $args['date_from'] . ' 00:00:00';
+		}
+		if ( $args['date_to'] ) {
+			$where   .= ' AND created_at <= %s';
+			$params[] = $args['date_to'] . ' 23:59:59';
+		}
+
+		$allowed = array( 'id', 'created_at', 'commission_amount', 'order_total', 'status' );
+		$orderby = in_array( $args['orderby'], $allowed, true ) ? $args['orderby'] : 'created_at';
+		$order   = 'ASC' === strtoupper( $args['order'] ) ? 'ASC' : 'DESC';
+
+		$per_page = max( 1, absint( $args['per_page'] ) );
+		$offset   = ( max( 1, absint( $args['page'] ) ) - 1 ) * $per_page;
+
+		$select = $args['ids_only'] ? 'id' : '*';
+		$sql    = "SELECT {$select} FROM {$table} {$where} ORDER BY {$orderby} {$order} LIMIT %d OFFSET %d";
+		$params[] = $per_page;
+		$params[] = $offset;
+
+		$prepared = $wpdb->prepare( $sql, $params ); // phpcs:ignore WordPress.DB.PreparedSQL
+		return $wpdb->get_results( $prepared );
+	}
+
+	/**
+	 * Sum commission amounts for an affiliate filtered by status.
+	 *
+	 * @param int    $affiliate_id Affiliate id (0 for all).
+	 * @param string $status       Status filter ('' for all).
+	 * @return float
+	 */
+	public function sum_commission( $affiliate_id = 0, $status = '' ) {
+		global $wpdb;
+		$table  = WSAM_Database::referrals();
+		$where  = 'WHERE 1=1';
+		$params = array();
+		if ( $affiliate_id ) {
+			$where   .= ' AND affiliate_id = %d';
+			$params[] = absint( $affiliate_id );
+		}
+		if ( $status && in_array( $status, self::statuses(), true ) ) {
+			$where   .= ' AND status = %s';
+			$params[] = $status;
+		}
+		$sql = "SELECT COALESCE(SUM(commission_amount),0) FROM {$table} {$where}";
+		if ( $params ) {
+			$sql = $wpdb->prepare( $sql, $params ); // phpcs:ignore WordPress.DB.PreparedSQL
+		}
+		return (float) $wpdb->get_var( $sql ); // phpcs:ignore WordPress.DB.PreparedSQL
+	}
+
+	/**
+	 * Count referrals.
+	 *
+	 * @param int    $affiliate_id Affiliate id (0 for all).
+	 * @param string $status       Status filter.
+	 * @return int
+	 */
+	public function count( $affiliate_id = 0, $status = '' ) {
+		global $wpdb;
+		$table  = WSAM_Database::referrals();
+		$where  = 'WHERE 1=1';
+		$params = array();
+		if ( $affiliate_id ) {
+			$where   .= ' AND affiliate_id = %d';
+			$params[] = absint( $affiliate_id );
+		}
+		if ( $status && in_array( $status, self::statuses(), true ) ) {
+			$where   .= ' AND status = %s';
+			$params[] = $status;
+		}
+		$sql = "SELECT COUNT(*) FROM {$table} {$where}";
+		if ( $params ) {
+			$sql = $wpdb->prepare( $sql, $params ); // phpcs:ignore WordPress.DB.PreparedSQL
+		}
+		return (int) $wpdb->get_var( $sql ); // phpcs:ignore WordPress.DB.PreparedSQL
+	}
+}

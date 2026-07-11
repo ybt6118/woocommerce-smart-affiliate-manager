@@ -1,0 +1,208 @@
+/*
+ * WooCommerce Smart Affiliate Manager — Affiliate portal styles
+ * Design system: "NovaSpark" — Nova Blue primary, Inter, clean SaaS surfaces.
+ * All rules are scoped under .wsam-portal so they never leak into the theme.
+ */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+.wsam-portal{
+	/* ---- NovaSpark tokens ---- */
+	--nova-blue:#2563EB;
+	--nova-blue-hover:#1D4ED8;   /* ~10% darker */
+	--nova-blue-active:#1E40AF;  /* ~20% darker */
+	--nova-dark:#0F172A;
+	--nova-light:#F8FAFC;
+	--spark-orange:#F97316;
+	--spark-green:#22C55E;
+	--spark-red:#EF4444;
+	--gray-900:#111827;
+	--gray-600:#4B5563;
+	--gray-400:#9CA3AF;
+	--gray-300:#D1D5DB;
+	--gray-100:#F3F4F6;
+	--card-border:#E5E7EB;
+	/* badge tints */
+	--badge-primary-bg:#DBEAFE; --badge-primary-tx:#1D4ED8;
+	--badge-success-bg:#DCFCE7; --badge-success-tx:#15803D;
+	--badge-warning-bg:#FEF3C7; --badge-warning-tx:#B45309;
+	--badge-danger-bg:#FEE2E2;  --badge-danger-tx:#B91C1C;
+	--badge-default-bg:#E5E7EB; --badge-default-tx:#374151;
+	/* shadows */
+	--shadow-sm:0 1px 2px rgba(0,0,0,.05);
+	--shadow-md:0 4px 6px rgba(0,0,0,.07);
+	--shadow-lg:0 10px 15px rgba(0,0,0,.1);
+	--ring:rgba(37,99,235,.35);
+	--font:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+
+	max-width:1280px;
+	margin:0 auto;
+	font-family:var(--font);
+	font-size:16px;
+	line-height:1.6;
+	color:var(--gray-900);
+}
+.wsam-portal *{box-sizing:border-box}
+.wsam-portal h1,.wsam-portal h2,.wsam-portal h3,.wsam-portal h4{
+	font-family:var(--font);
+	color:var(--gray-900);
+	margin:0 0 16px;
+	letter-spacing:-.01em;
+}
+.wsam-portal h3{font-size:28px;font-weight:600;line-height:1.3}
+.wsam-portal p{color:var(--gray-600)}
+.wsam-portal a{color:var(--nova-blue);font-weight:500}
+.wsam-portal a:hover{color:var(--nova-blue-hover)}
+
+/* ---- Notices ---- */
+.wsam-notice{padding:14px 16px;border-radius:8px;margin-bottom:24px;font-size:15px;border:1px solid transparent;display:flex;gap:9px;align-items:flex-start}
+.wsam-notice::before{font-weight:700;flex:0 0 auto}
+.wsam-notice-success{background:var(--badge-success-bg);color:var(--badge-success-tx);border-color:rgba(34,197,94,.35)}
+.wsam-notice-success::before{content:"\2713"}
+.wsam-notice-error{background:var(--badge-danger-bg);color:var(--badge-danger-tx);border-color:rgba(239,68,68,.35)}
+.wsam-notice-error::before{content:"!"}
+
+/* ---- Forms & inputs ---- */
+.wsam-form p{margin:0 0 18px}
+.wsam-form label{font-weight:600;display:block;font-size:14px;margin-bottom:6px;color:var(--gray-900)}
+.wsam-form input[type="text"],
+.wsam-form input[type="email"],
+.wsam-form input[type="url"],
+.wsam-form input[type="number"],
+.wsam-form input[type="password"],
+.wsam-form select,
+.wsam-form textarea{
+	width:100%;max-width:460px;padding:12px 16px;font-size:16px;font-family:inherit;
+	color:var(--gray-900);background:#fff;height:48px;
+	border:1px solid var(--gray-300);border-radius:8px;transition:border-color .2s,box-shadow .2s;
+}
+.wsam-form textarea{height:auto;min-height:110px;resize:vertical;padding-top:12px;line-height:1.6}
+.wsam-form input::placeholder,.wsam-form textarea::placeholder{color:var(--gray-400)}
+.wsam-form input:focus,.wsam-form select:focus,.wsam-form textarea:focus{
+	outline:none;border:2px solid var(--nova-blue);padding:11px 15px;
+}
+.wsam-form small{font-weight:400;color:var(--gray-600);font-size:13px}
+
+/* ---- Buttons ---- */
+.wsam-btn{
+	display:inline-flex;align-items:center;justify-content:center;gap:8px;
+	background:var(--nova-blue);color:#fff;border:1px solid transparent;
+	padding:0 24px;height:48px;border-radius:8px;cursor:pointer;
+	font-size:16px;font-weight:600;font-family:inherit;transition:background .2s,box-shadow .1s;
+}
+.wsam-btn:hover{background:var(--nova-blue-hover)}
+.wsam-btn:active{background:var(--nova-blue-active)}
+.wsam-btn:focus-visible{outline:2px solid var(--nova-blue);outline-offset:2px}
+.wsam-btn-link{background:none;border:none;color:var(--spark-red);cursor:pointer;padding:0;font-weight:600;font-family:inherit;font-size:14px}
+.wsam-btn-link:hover{text-decoration:underline}
+
+/* ---- Tabs ---- */
+.wsam-tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--card-border);margin-bottom:32px}
+.wsam-tab{
+	position:relative;padding:12px 16px;text-decoration:none;color:var(--gray-600);
+	font-size:15px;font-weight:600;border-radius:8px 8px 0 0;top:1px;transition:all .2s;
+}
+.wsam-tab:hover{background:var(--gray-100);color:var(--gray-900)}
+.wsam-tab.active{color:var(--nova-blue)}
+.wsam-tab.active::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--nova-blue)}
+
+.wsam-panel{display:none}
+.wsam-panel.active{display:block}
+
+/* ---- Stat cards ---- */
+.wsam-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:24px;margin:24px 0 32px}
+.wsam-stat{background:#fff;border:1px solid var(--card-border);border-radius:12px;padding:24px;text-align:left;color:var(--gray-600);font-size:13px;font-weight:500;box-shadow:var(--shadow-md);transition:transform .2s,box-shadow .2s}
+.wsam-stat:hover{transform:translateY(-2px);box-shadow:var(--shadow-lg)}
+.wsam-stat span{display:block;font-size:36px;font-weight:700;color:var(--gray-900);margin-bottom:4px;line-height:1.2;letter-spacing:-.02em}
+
+/* ---- Referral link card ---- */
+.wsam-your-link{background:#fff;border:1px solid var(--card-border);border-left:3px solid var(--nova-blue);border-radius:12px;padding:24px;margin-bottom:24px;box-shadow:var(--shadow-md)}
+.wsam-your-link label{font-weight:600;display:block;margin-bottom:8px;font-size:14px;color:var(--gray-900)}
+
+.wsam-copy-input{width:70%;max-width:520px;padding:12px 16px;font-size:15px;border:1px solid var(--gray-300);border-radius:8px;background:#fff;color:var(--gray-900);height:44px}
+.wsam-copy-input:focus{outline:none;border:2px solid var(--nova-blue)}
+/* Copy = secondary (outlined) */
+.wsam-copy-btn{
+	background:#fff;color:var(--nova-blue);border:1px solid var(--nova-blue);
+	padding:0 18px;height:44px;border-radius:8px;cursor:pointer;
+	font-size:14px;font-weight:600;font-family:inherit;transition:all .2s;white-space:nowrap;
+}
+.wsam-copy-btn:hover{background:var(--gray-100)}
+
+/* URL + Copy on one line */
+.wsam-link-row{display:flex;align-items:center;gap:8px}
+.wsam-link-row .wsam-copy-input{flex:1 1 auto;width:auto;max-width:440px;min-width:0}
+.wsam-link-row .wsam-copy-btn{flex:0 0 auto;width:auto;height:44px}
+
+/* ---- Tables ---- */
+.wsam-table{width:100%;border-collapse:separate;border-spacing:0;margin:16px 0;border:1px solid var(--card-border);border-radius:12px;overflow:hidden;background:#fff}
+.wsam-table th,.wsam-table td{padding:14px 16px;text-align:left;font-size:15px;border-bottom:1px solid var(--card-border)}
+.wsam-table th{background:var(--nova-light);color:var(--gray-600);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+.wsam-table tbody tr:last-child td{border-bottom:none}
+.wsam-table tbody tr:hover{background:var(--nova-light)}
+
+/* ---- Status pills (badges) ---- */
+.wsam-status{display:inline-block;font-size:12px;font-weight:600;padding:4px 12px;border-radius:9999px}
+.wsam-status-active{background:var(--badge-success-bg);color:var(--badge-success-tx)}
+.wsam-status-disabled{background:var(--badge-default-bg);color:var(--badge-default-tx)}
+.wsam-status-pending{background:var(--badge-warning-bg);color:var(--badge-warning-tx)}
+
+/* ---- Bulk-action toolbar ---- */
+.wsam-links-form{margin:0}
+.wsam-bulk-bar{display:flex;align-items:center;gap:12px;margin:8px 0 14px;flex-wrap:wrap}
+.wsam-bulk-action{height:40px;padding:0 12px;border:1px solid var(--gray-300);border-radius:8px;background:#fff;color:var(--gray-900);font-size:15px;font-family:inherit}
+.wsam-bulk-action:focus{outline:none;border:2px solid var(--nova-blue)}
+.wsam-bulk-apply{height:40px}
+.wsam-bulk-count{font-size:14px;color:var(--gray-600);font-weight:600}
+.wsam-col-check{width:40px;text-align:center}
+.wsam-col-check input{width:18px;height:18px;accent-color:var(--nova-blue);cursor:pointer}
+.wsam-empty{color:var(--gray-600)}
+
+/* ---- Row actions ---- */
+.wsam-link-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.wsam-link-actions form{margin:0;display:inline-flex}
+.wsam-btn-mini{background:#fff;border:1px solid var(--gray-300);color:var(--gray-900);height:40px;padding:0 16px;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;transition:all .2s}
+.wsam-btn-mini:hover{background:var(--gray-100)}
+.wsam-btn-mini-primary{background:var(--nova-blue);color:#fff;border-color:transparent}
+.wsam-btn-mini-primary:hover{background:var(--nova-blue-hover)}
+
+/* ---- Marketing assets ---- */
+.wsam-assets{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:24px}
+.wsam-asset{background:#fff;border:1px solid var(--card-border);border-radius:12px;padding:24px;box-shadow:var(--shadow-md);transition:transform .2s,box-shadow .2s}
+.wsam-asset:hover{transform:translateY(-2px);box-shadow:var(--shadow-lg)}
+.wsam-asset-content{width:100%}
+
+/* ---- Misc ---- */
+.wsam-discount-label{color:var(--badge-success-tx);font-weight:600}
+.wsam-quota{background:var(--badge-warning-bg);border:1px solid rgba(249,115,22,.3);color:var(--badge-warning-tx);border-radius:9999px;padding:6px 14px;font-size:13px;font-weight:600;display:inline-block}
+
+.wsam-assigned-intro{margin:4px 0 12px}
+.wsam-assigned-intro small{color:var(--gray-600)}
+.wsam-assignment-note{margin:0 0 16px}
+.wsam-assignment-note small{color:var(--gray-600)}
+
+/* ---- Login ---- */
+.wsam-login{max-width:440px;margin:0 auto}
+
+/* ---- Registration — clean card ---- */
+.wsam-registration{max-width:640px;margin:0 auto;padding-top:0}
+.wsam-registration>h3:first-child{margin-top:0}
+.wsam-registration h3{font-size:24px;margin-bottom:20px}
+.wsam-registration .wsam-form{
+	background:#fff;border:1px solid var(--card-border);
+	border-radius:12px;padding:32px;box-shadow:var(--shadow-md);
+}
+.wsam-registration .wsam-form input[type="text"],
+.wsam-registration .wsam-form input[type="email"],
+.wsam-registration .wsam-form input[type="url"],
+.wsam-registration .wsam-form input[type="number"],
+.wsam-registration .wsam-form input[type="password"],
+.wsam-registration .wsam-form select,
+.wsam-registration .wsam-form textarea{max-width:100%}
+.wsam-registration .wsam-form>p:last-child{margin-bottom:0}
+.wsam-registration .wsam-btn{width:100%}
+
+@media (max-width:600px){
+	.wsam-copy-input{width:100%;margin-bottom:8px}
+	.wsam-copy-btn{margin-left:0;width:100%}
+	.wsam-registration .wsam-form{padding:22px 18px}
+}
