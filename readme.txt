@@ -59,6 +59,10 @@ No. Discounts are applied dynamically at cart calculation time using WooCommerce
 Only a salted hash of the IP is stored (configurable), never the raw IP.
 
 == Changelog ==
+= 1.4.4 =
+* Added affiliate column on orders list.
+* Show affiliate email on Affiliate Products screen.
+* Updated to NovaSpark UI.
 
 = 1.1.0 =
 * Added personalized affiliate custom slugs (e.g. ?ref=your-name) with uniqueness and reserved-word validation.
