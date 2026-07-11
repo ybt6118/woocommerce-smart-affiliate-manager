@@ -60,9 +60,68 @@ Only a salted hash of the IP is stored (configurable), never the raw IP.
 
 == Changelog ==
 = 1.4.4 =
-* Added affiliate column on orders list.
-* Show affiliate email on Affiliate Products screen.
-* Updated to NovaSpark UI.
+* Maintenance/packaging release for GitHub distribution. No functional changes.
+
+= 1.4.3 =
+* Added an "Affiliate" column to the WooCommerce Orders list (HPOS and legacy)
+  showing the attributed affiliate, commission amount and status at a glance.
+
+= 1.4.2 =
+* Affiliate Products screen now identifies affiliates by email (and name)
+  instead of the affiliate code — in both the selector and the list.
+
+= 1.4.1 =
+* Affiliate portal restyled to the "NovaSpark" design system
+  (Nova Blue, Inter typeface, clean SaaS surfaces). Current design.
+
+= 1.3.4 =
+* Registration form: wider centred card, full-width fields and reduced top
+  spacing for a cleaner look on desktop and mobile.
+
+= 1.3.3 =
+* Added bulk actions (enable / disable / delete selected, with select-all)
+  to the portal "Your Links" list.
+* Fixed link actions redirecting to the home page — they now stay on the
+  Links tab (Post/Redirect/Get), with a confirmation on delete.
+
+= 1.3.2 =
+* Portal link list: added per-link Enable/Disable and Delete, moved the URL
+  and Copy button onto one line, and show status as a coloured pill.
+
+= 1.3.1 =
+* Affiliate portal restyled to the "Ember Studio" design system (interim).
+
+= 1.3.0 =
+* New: per-affiliate product/category assignments ("Affiliate Products") with
+  a preset customer discount. The portal link generator is restricted to a
+  affiliate's assigned items (enforced in the portal and REST API), and the
+  affiliate sees a read-only "Products Assigned to You" list.
+* Customer discounts are now admin-only (removed the per-link discount control
+  from the affiliate portal).
+* Branding: author set to Uniczen Creation; copyright notice added.
+* Added optional self-hosted automatic updates via GitHub Releases.
+
+= 1.2.0 =
+Fixes:
+* Refund/payout integrity: reversed referrals are removed from unpaid payout
+  batches; "mark paid" is idempotent and only pays still-approved referrals
+  (atomic); prevented the same referral being batched twice; refunded orders
+  no longer auto-approve commissions.
+* Enforced link expiry (Link expiry days setting).
+* Added a daily cleanup task to prune old click rows (Data retention setting).
+* Fixed a per-link cart discount that could compound on recalculation.
+* Security: registration honeypot + per-IP throttle; escaped order notes;
+  explicit capability check on the REST link-creation endpoint; normalised
+  self-referral email matching.
+
+New features:
+* Admin product/category Discount Rules — auto-applied for customers who arrive
+  through any affiliate link.
+* Auto-create a WooCommerce coupon for each approved affiliate.
+* Lifetime commissions, plus recurring commissions on WooCommerce Subscriptions
+  renewals.
+* Store-credit payouts.
+* Affiliate tiers / groups with their own commission rate and link limits.
 
 = 1.1.0 =
 * Added personalized affiliate custom slugs (e.g. ?ref=your-name) with uniqueness and reserved-word validation.
