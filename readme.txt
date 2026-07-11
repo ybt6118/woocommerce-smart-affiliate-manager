@@ -1,7 +1,7 @@
 === WooCommerce Smart Affiliate Manager ===
 Contributors: uniczencreation
 Author: Uniczen Creation
-Author URI: https://uniczencreation.com
+Author URI: https://uniczen.com
 Tags: woocommerce, affiliate, affiliates, referral, commission, payouts
 Requires at least: 6.2
 Tested up to: 6.6
@@ -11,7 +11,7 @@ WC tested up to: 9.0
 Stable tag: 1.4.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
-Copyright: © 2026 Uniczen Creation Sdn. Bhd. 201501023514 (1148843-X). All rights reserved.
+Copyright: © 2026 Uniczen Creation Sdn. Bhd. All rights reserved.
 
 A full-featured affiliate management system for WooCommerce with product/category-specific affiliate links, dynamic discounts, commissions, and payouts.
 
