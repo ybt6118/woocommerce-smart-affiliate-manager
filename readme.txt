@@ -1,17 +1,17 @@
 === WooCommerce Smart Affiliate Manager ===
 Contributors: uniczencreation
 Author: Uniczen Creation
-Author URI: https://uniczen.com
-Tags: woocommerce, affiliate, affiliates, referral, commission, payouts
+Author URI: https://uniczencreation.com
+Tags: woocommerce, affiliate, affiliates, referral, commission, payouts, share and earn
 Requires at least: 6.2
 Tested up to: 6.6
 Requires PHP: 7.4
 WC requires at least: 7.0
 WC tested up to: 9.0
-Stable tag: 1.4.4
+Stable tag: 1.8.11
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
-Copyright: © 2026 Uniczen Creation Sdn. Bhd. All rights reserved.
+Copyright: © 2026 Uniczen Creation Sdn. Bhd. 201501023514 (1148843-X). All rights reserved.
 
 A full-featured affiliate management system for WooCommerce with product/category-specific affiliate links, dynamic discounts, commissions, and payouts.
 
@@ -31,6 +31,8 @@ WooCommerce Smart Affiliate Manager lets store owners run a complete affiliate p
 * Front-end affiliate portal with link generators and performance reports
 * REST API endpoints for future app integrations
 * Basic fraud prevention (self-referral blocking, suspicious activity flags)
+* Share & Earn: any logged-in customer can share a product by WhatsApp, email or copied link and earn STORE CREDIT on successful purchases
+* Store-credit ledger with expiry, clearing period, checkout redemption and a credits-granted report
 
 = Shortcodes =
 
@@ -39,6 +41,8 @@ WooCommerce Smart Affiliate Manager lets store owners run a complete affiliate p
 * `[wsam_affiliate_login]` - Login form
 * `[wsam_affiliate_links]` - Link generator only
 * `[wsam_affiliate_reports]` - Reports only
+* `[wsam_share_earn]` - Share & Earn box (WhatsApp / email / copy link) for the current or a specified product
+* `[wsam_store_credit]` - The logged-in customer's store-credit balance
 
 == Installation ==
 
@@ -54,74 +58,194 @@ WooCommerce Smart Affiliate Manager lets store owners run a complete affiliate p
 
 No. Discounts are applied dynamically at cart calculation time using WooCommerce hooks and are stored in order meta.
 
+= Do sharers earn on every purchase made through their link? =
+
+Only on purchases by customers who are new to the store, while "Reward new customers only" is enabled. A buyer is treated as returning if they have any earlier order in a paid state under the same account or the same billing email. Repeat purchases are still tracked as referrals for your records, but no credit is granted and the order carries a note explaining why. Turn the setting off under Settings > Share & Earn to reward every purchase.
+
+= Where does a customer see their store credit? =
+
+In **My Account → Store credit**, which lists the available balance, anything still clearing, the expiry date and the full history. The balance also appears as a notice at the top of every My Account page, as a row at the cart and checkout (when spending is enabled), and anywhere you place the `[wsam_store_credit]` shortcode. If your theme replaces the WooCommerce account menu with its own hardcoded list, the tab may not show — the direct URL `/my-account/store-credit/` still works, and the shortcode can be placed on any page.
+
+= How do sharers get paid? =
+
+In store credit. When a referred order is completed the reward is added to the sharer's balance, becomes spendable after the clearing period, and comes off the total at their next checkout. Sharers never appear in payout batches, so there is no cash to send. You can switch them back to cash commission under Settings > Share & Earn > "Reward sharers with".
+
+= How does Share & Earn differ from normal affiliates? =
+
+It is the same engine with a different front door. Sharers are ordinary affiliate records created automatically for logged-in customers, grouped under "Customer Sharers" so you can give them a lower rate, review them, or move them into another tier at any time. Their referrals and payouts appear on the normal screens.
+
+= Can a customer earn commission on their own order? =
+
+Not through the obvious routes. Sharing to their own email address is rejected, and the self-referral check blocks commission when the order is placed on their own account, or with a billing email matching their account or payout address (unless you enable "Allow self-referrals"). An order placed from a completely different account and email cannot be detected automatically, so keep referral auto-approval off and review flagged referrals.
+
 = Is customer IP data stored? =
 
 Only a salted hash of the IP is stored (configurable), never the raw IP.
 
 == Changelog ==
-= 1.4.4 =
-* Maintenance/packaging release for GitHub distribution. No functional changes.
 
-= 1.4.3 =
-* Added an "Affiliate" column to the WooCommerce Orders list (HPOS and legacy)
-  showing the attributed affiliate, commission amount and status at a glance.
+= 1.8.11 =
+**Affiliate Registration**
+* Change: Mobile number is now a required field on the affiliate sign-up form, checked in the browser and on the server (8–15 digits; spaces, dashes and + allowed). The entered number is kept if the form is returned with an error.
 
-= 1.4.2 =
-* Affiliate Products screen now identifies affiliates by email (and name)
-  instead of the affiliate code — in both the selector and the list.
+= 1.8.10 =
+**Affiliate Tiers**
+* Fix: Tier customer discounts now apply to WooCommerce Product Bundles. Items inside a bundle get the tier discount on top of the bundle price (e.g. RM58.00 bundle → RM55.10 at 5%). Previously they were skipped because the bundle price was already lower than the tier price, and Product Bundles' own price filters would override a plain price change. The discount is now applied in a price filter that runs after Product Bundles (priority 100), so it never compounds.
+* New: Tier customer discounts respect the Excluded product IDs / Excluded category IDs in Settings → Discounts.
+* New: Filter `wsam_tier_discount_eligible` to opt individual cart items out of the tier discount.
 
-= 1.4.1 =
-* Affiliate portal restyled to the "NovaSpark" design system
-  (Nova Blue, Inter typeface, clean SaaS surfaces). Current design.
+= 1.8.9 =
+**Affiliate Coupons**
+* New: Set coupon expiry inside the plugin (Affiliate Coupons page) — never, X days after the coupon is created, or a fixed end date. Coupons stay valid until 23:59 on the last day.
+* New: Minimum spend, usage limit per coupon and usage limit per customer for affiliate coupons.
+* New: "Apply to existing coupons" button pushes the saved expiry and restriction settings to all coupons already assigned to affiliates (discount amount and codes are not changed; store-credit coupons are skipped).
+* New: Store-credit payout coupons (SC-...) can expire X days after the payout (blank = never, the previous behaviour). Applies to new payouts.
+* New: The Coupons list now shows each coupon's expiry date (with an "expired" flag), minimum spend and usage (used / limit).
 
-= 1.3.4 =
-* Registration form: wider centred card, full-width fields and reduced top
-  spacing for a cleaner look on desktop and mobile.
+= 1.8.8 =
+**Registration**
+* Changed: Website / Social media link, Bank name, Bank account name and Bank account number are now compulsory on the affiliate registration form (checked in the browser and on the server).
+* Improved: The website field accepts links without https:// (e.g. instagram.com/yourname); https:// is added automatically.
+* Improved: Bank account number must be numbers only (spaces and dashes allowed).
+* Improved: If a submission is rejected, the website and bank fields keep what was typed.
 
-= 1.3.3 =
-* Added bulk actions (enable / disable / delete selected, with select-all)
-  to the portal "Your Links" list.
-* Fixed link actions redirecting to the home page — they now stay on the
-  Links tab (Post/Redirect/Get), with a confirmation on delete.
+**Dashboard**
+* Improved: Top Affiliates card now shows each affiliate's name and email (with the affiliate code underneath) instead of the code only.
 
-= 1.3.2 =
-* Portal link list: added per-link Enable/Disable and Delete, moved the URL
-  and Copy button onto one line, and show status as a coloured pill.
+= 1.8.7 =
+**Referrals**
+* New: Customer column on the Referrals page showing the order's customer name (replaces the Source column; source is still recorded and shown on the order screen and in exports).
+* New: Order Amount column on the Referrals page, before Commission.
+* New: Referrals CSV export (Referrals page and Reports page) now includes Customer Name and Billing Phone, read live from the WooCommerce order (HPOS compatible).
+* Improved: Commission and Order Total in the referrals export now use 2 decimal places (e.g. 15.03 instead of 15.0300).
 
-= 1.3.1 =
-* Affiliate portal restyled to the "Ember Studio" design system (interim).
+**Reports**
+* New: Affiliate Performance table has a "Customers (Name / Phone)" column. Click "N customers (N orders)" to expand; repeat buyers are grouped by phone number with their order count. Based on approved + paid referrals, matching the earnings column.
 
-= 1.3.0 =
-* New: per-affiliate product/category assignments ("Affiliate Products") with
-  a preset customer discount. The portal link generator is restricted to a
-  affiliate's assigned items (enforced in the portal and REST API), and the
-  affiliate sees a read-only "Products Assigned to You" list.
-* Customer discounts are now admin-only (removed the per-link discount control
-  from the affiliate portal).
-* Branding: author set to Uniczen Creation; copyright notice added.
-* Added optional self-hosted automatic updates via GitHub Releases.
+**Payouts**
+* New: Filter payouts by date (From / To) and status, with a "Clear filters" link.
+* New: Tick boxes on each payout with bulk actions "Export selected to Excel" and "Mark as Paid".
+* New: "Export Excel" button (.xlsx) exports all payouts matching the current filters — bold frozen header, column filters, amounts as numbers, bank account numbers kept as text.
+* New: Payout exports (Excel and CSV) now include affiliate code and bank details (bank name, account name, account number). Amount uses 2 decimal places.
+* Improved: "Generate Payout Batch" affiliate dropdown shows the affiliate's email next to the code.
+* Fixed: Payouts list pagination now shows the correct total number of items.
 
-= 1.2.0 =
-Fixes:
-* Refund/payout integrity: reversed referrals are removed from unpaid payout
-  batches; "mark paid" is idempotent and only pays still-approved referrals
-  (atomic); prevented the same referral being batched twice; refunded orders
-  no longer auto-approve commissions.
-* Enforced link expiry (Link expiry days setting).
-* Added a daily cleanup task to prune old click rows (Data retention setting).
-* Fixed a per-link cart discount that could compound on recalculation.
-* Security: registration honeypot + per-IP throttle; escaped order notes;
-  explicit capability check on the REST link-creation endpoint; normalised
-  self-referral email matching.
+**Security**
+* Customer-entered names in CSV exports are protected against spreadsheet formula injection.
 
-New features:
-* Admin product/category Discount Rules — auto-applied for customers who arrive
-  through any affiliate link.
-* Auto-create a WooCommerce coupon for each approved affiliate.
-* Lifetime commissions, plus recurring commissions on WooCommerce Subscriptions
-  renewals.
-* Store-credit payouts.
-* Affiliate tiers / groups with their own commission rate and link limits.
+= 1.8.6 =
+* **New setting: "Allow affiliates to get the customer discount on their own link or coupon"** (Settings → Privacy & Fraud). When unticked, an affiliate shopping through their own link — or applying their own affiliate coupon — pays the normal price: link discounts, discount rules, tier discounts, affiliate-product prices and tier gifts are not applied. Recognised by the logged-in account, or by a billing email matching the affiliate's account or payout email (a guest who enters that email at checkout is stopped once and shown the corrected total). Ticked by default, so existing stores behave exactly as before. Commission for self-referrals is still controlled by "Allow self-referrals".
+
+= 1.8.5 =
+* **Resend Approval Email.** Admins can manually resend the "application approved" email to approved affiliates — from the row link on the Affiliates list, the "Resend Approval Email" bulk action (for several affiliates at once), or the button on the Edit Affiliate screen. A notice confirms whether it was sent. Useful for affiliates approved before the 1.8.2 email fix. The resend works even if affiliate notification emails are switched off in Settings.
+
+= 1.8.4 =
+* **Fix:** clicking **Manage** on the Affiliate Products page now opens that affiliate's current assignments and the Add form straight away, with a "Managing:" box showing the affiliate's name, email and code and a link back to the full list. Previously the assignments were shown below the full affiliates list, out of view.
+
+= 1.8.3 =
+* **Affiliate name and email in admin lists.** The Referrals, Links, Clicks, Payouts, Coupons and Reports screens now show each affiliate's name and email (with their code underneath) instead of the code alone. The Reports "Link Performance" table gains an Affiliate column.
+* **Commission column on Affiliates list** now only shows a rate once the affiliate is approved and assigned to a tier, with the tier name underneath. Pending or untiered affiliates show a dash.
+
+= 1.8.2 =
+* **Fix:** approving or rejecting an affiliate from the Edit Affiliate screen now sends the "application approved / not approved" email to the affiliate (and creates their auto-coupon when that feature is on). Previously only the Approve/Reject links on the Affiliates list did this.
+
+= 1.8.1 =
+* **Faster Affiliates page on large stores.** The "Add / Convert Affiliate" user picker no longer loads every WordPress user (which could time out on stores with tens of thousands of users). It now shows the 100 newest users; type a name or email and press Enter to search all users (up to 100 matches shown).
+
+= 1.8.0 =
+* **Free gift per tier.** Each affiliate tier can now give a free gift product (with a quantity and an optional minimum spend) to customers referred by an affiliate in that tier. The gift is added to the cart automatically at no charge, cannot be removed by the customer, and reduces the product's stock like any other order item. If there is not enough stock the gift is skipped and the customer sees a notice. Gift items do not earn commission.
+* **Fix:** saving the Share & Earn settings no longer clears the customer discount (or free gift) set on the Customer Sharers tier.
+
+= 1.7.9 =
+* **Tier commission now applies.** An affiliate assigned to a tier is paid the tier's commission rate instead of the rate stored on their own record (which was always the global default, so tiers were never used). Affiliates not in a tier keep their own rate. Link, product and category rates still take priority.
+
+= 1.7.8 =
+* **Easier tier assignment.** The "Assign affiliates to tiers" table now shows each affiliate's name and email, with the affiliate code in its own column.
+
+= 1.7.7 =
+* **Order amount on the affiliate's Reports tab.** "Your Referrals" now shows an "Order Amount" column before "Commission".
+* **Removed the "Payment email (PayPal)" field** from the affiliate's Profile tab. Any payment email already on file is kept and can still be edited by an admin on the affiliate edit screen.
+
+= 1.7.6 =
+* **CSV exports show who the affiliate is.** The Referrals, Payouts, Links and Clicks exports now have "Affiliate Name" and "Affiliate Email" columns in place of the numeric "Affiliate ID".
+
+= 1.7.5 =
+* **Choose your own password at sign-up.** The affiliate registration form now asks new applicants for a password (and confirmation). The account is created with that password and the applicant is logged in straight away — no more "set your password" email.
+* **Existing accounts must log in first.** If the email already belongs to an account, the form asks the visitor to log in before applying, instead of attaching the application to that account unverified. A "Log in first" link is shown above the form.
+* Logged-in customers applying see their name and email pre-filled and are not asked for a password.
+
+= 1.7.4 =
+* **Clearer user picker on Affiliates > Add / Convert Affiliate.** Each user is now listed as "Name — email" (first + last name, falling back to display name), sorted by name, instead of by username only.
+* Added a type-to-filter box above the list to find a user by name or email quickly.
+* Users who are already affiliates are shown but greyed out, so they can't be added twice.
+
+= 1.7.3 =
+* **Tier customer discount.** Each affiliate tier can now give referred customers an automatic discount (percentage or fixed amount per unit) on every product in the cart. Customers who arrive through the link or referral code of an affiliate in that tier see the lower price automatically — no coupon needed.
+* When an item also qualifies for an affiliate link discount or an admin Discount Rule, the customer gets whichever price is lowest; discounts never stack.
+* Cart items show a "Tier discount" note, and order line items record `_wsam_tier_discount` for reference.
+* Existing tiers can now be edited from the Affiliate Tiers screen (previously they could only be added or deleted).
+
+= 1.7.2 =
+* **Editable email templates.** Every notification (new referral, commission approved, payout sent, store credit earned, affiliate approved/rejected, link approved/rejected, new affiliate to admin) now has its own on/off switch, subject and message under Settings > Emails, with {placeholders} such as {name}, {amount}, {balance}, {store_name} and {expiry_notice}. Blank fields use the default wording. Each template has a "Send me a test" button.
+* **Sender name and address.** New "From" name / address settings. When blank, WooCommerce's "From" settings are used, then the store name — emails no longer arrive from "WordPress".
+* **Fixed garbled subject lines** such as "You earned &#82;&#77;6.40 in credit at Zoey&#039;s…". Subjects are now plain text, so currency symbols and apostrophes display correctly.
+* **One email per sale for Share & Earn sharers.** Sharers paid in store credit no longer also receive the cash-affiliate "You earned a new referral" and "A commission was approved… eligible for payout" emails; they get the single "Store credit earned" email.
+* Share & Earn auto-enrolments no longer send the admin a "new affiliate awaiting review" email for every customer who starts sharing.
+* **"Reward new customers only" is now off by default.** In 1.7.0 it defaulted to on, which silently switched it on for stores upgrading from 1.6.x — repeat buyers' orders then earned sharers nothing. If you saved the Settings screen while on 1.7.0 your choice is kept; review it under Settings > Share & Earn.
+* **Registered affiliates using Share & Earn.** Their share box now explains that they earn their normal cash commission (not store credit), and a new "Paid in store credit" option on the affiliate edit screen lets you switch an individual affiliate to store credit.
+* Developers: new `wsam_email_templates` and `wsam_email_subject` filters; `wsam_email_body` now also receives the template id. Other modules send mail via `WSAM_Email::send_template()`.
+
+= 1.7.0 =
+* **No more waiting period.** Store credit is spendable the moment the referred order is completed — the clearing period now defaults to 0 days. The "Hold new rewards for" setting remains if you ever want a window in which a refund can claw a reward back before it is spent.
+* **Rewards are limited to first-time customers** (new setting, on by default). A buyer counts as returning if they have any earlier order in a paid state under the same account or the same billing email, so checking out as a guest does not reset it. Repeat purchases still record a referral — marked rejected, with the reason noted on the order — and the share box and portal tell sharers about the rule up front.
+* Lifetime and recurring commissions are exempt from the first-purchase rule, since those programmes exist precisely to pay on repeat business.
+* Includes everything from 1.6.2 (automatic application of credit at the cart, which is what makes credit spendable on a block-based checkout).
+* Note for stores upgrading from 1.6.x: the hold period is stored in your database, so if you saved the settings screen previously you will still have the old 7-day hold. Set "Hold new rewards for" to 0 under Settings > Store Credit. The Store Credit screen shows a reminder while a hold is in force.
+
+= 1.6.2 =
+* **Store credit is now applied automatically at the cart** (new setting, on by default). This is the only approach that works on the block-based cart and checkout, which do not fire the hooks the old "Apply to this order" button rendered on — on those stores credit previously could not be spent at all.
+* Customers can still decline: the Apply/Remove control remains on classic templates, and My Account > Store credit now has a standing "Use my credit automatically" preference that is honoured on block checkout too.
+* The cart row now shows credit that is still clearing, with the date it becomes available, so a partly-clearing balance no longer looks like a bug.
+* Credit is never added to WooCommerce Subscriptions recurring carts, which would otherwise have discounted every renewal order with nothing behind it.
+* Credit sitting on an order that was never paid for is released automatically after 24 hours (filterable via `wsam_credit_unpaid_release_hours`) and the discount removed, so an abandoned payment no longer strands a customer's balance.
+* A settlement that collides with another request for the same customer is now retried a minute later instead of being skipped.
+* The per-cart opt-out is cleared when the cart is emptied, so declining once no longer silently declines for the rest of the session.
+* "Remove" is no longer offered on a cart that owes nothing (e.g. fully covered by a coupon), where no credit is applied in the first place.
+
+= 1.6.1 =
+* New: **"Store credit" tab in My Account** (`/my-account/store-credit/`) showing the available balance, anything still clearing, the earliest expiry and the full credit history. Registered as a proper WooCommerce account endpoint, so it appears in the account menu and does not depend on theme hooks.
+* The tab is hidden for customers with no credit history, and appears automatically for enrolled sharers.
+* The My Account dashboard notice now also reports credit that is still clearing — previously a customer who had just earned a reward saw nothing until the hold period ended — and links through to the new tab.
+* Balance display (tab, notice and `[wsam_store_credit]`) no longer depends on "Let customers spend credit at checkout" being enabled, so earned credit is always visible.
+* Rewrite rules for the new endpoint are flushed automatically once per version; no need to re-save permalinks.
+
+= 1.6.0 =
+* **Sharers are now rewarded in store credit, not cash.** A customer sharer's reward is added to a spendable credit balance when the referred order is completed, and they are excluded from cash payout batches entirely. Regular affiliates are untouched and keep their normal commission and payouts.
+* New store-credit ledger (`wp_wsam_credits`, DB schema 1.6.0). Every movement is a permanent entry: rewards, returns, manual additions, spending, reversals, expiry and manual deductions. A customer's balance is always the sum of their unspent credit, so the report reconciles exactly.
+* Credit is spent at the cart / checkout: "Apply to this order" takes it off the total, capped at the post-discount items subtotal so it can never exceed what is owed or be wasted against a coupon. Credit nearest to expiry is always spent first, and part-use leaves the remainder on the balance.
+* Store credit is treated as a payment towards the order, not a discount — item taxes are unaffected (WooCommerce's default tax-splitting for negative fees is suppressed for our fee).
+* New clearing period (default 7 days) before a reward becomes spendable, so a refund can still claw it back. Referrals flagged as suspicious are never auto-rewarded — they wait on the Store Credit screen for you to release or reject.
+* Rewards are reversed automatically if the order is refunded or cancelled; credit spent on a refunded or cancelled order is returned; a failed payment returns the credit and removes it from the order so it can be retried at full price.
+* Expiry (default 365 days) with automatic write-off during the daily cleanup, and an outstanding-liability figure for your accounts.
+* New "Store Credit" admin screen: total rewards granted, spent, reversed, expired, manual adjustments, outstanding liability (spendable vs still clearing), a per-customer table, the recent ledger, a CSV export and manual add/deduct.
+* Portal: sharers see their credit balance, what is still clearing and their full credit history; bank / PayPal fields are hidden for credit-only sharers. `[wsam_store_credit]` shows a balance anywhere, and the balance also appears on the My Account dashboard.
+* A failed payment no longer rejects the referral — a declined card is routinely retried, and the commission is preserved if the order later completes.
+* New filters: `wsam_affiliate_payout_eligible`, `wsam_affiliate_paid_in_credit`, `wsam_paid_referral_reversal_handled`.
+* Note: the classic cart / checkout templates are supported for applying credit. On a block-based checkout the credit still settles correctly, but the "Apply" control appears on the cart page.
+* Note: partial refunds do not adjust credit automatically — review those manually.
+
+= 1.5.0 =
+* New: **Share & Earn (customer referrals).** Any logged-in store customer can share a product by WhatsApp, email or a copied link and earn commission when a purchase is made through their link.
+* Customers are auto-enrolled as approved affiliates on their first share, placed in a dedicated "Customer Sharers" affiliate group with its own commission rate (default 5%), separate from regular affiliates.
+* One reusable tracking link per customer per product, so repeat shares aggregate clicks and conversions.
+* Share box on single product pages plus the `[wsam_share_earn]` shortcode; channels (WhatsApp / Email / Copy link) are individually switchable.
+* Email sharing is sent by the store with the customer as Reply-To, with a per-customer daily cap and a per-send recipient cap.
+* Self-referral stays blocked: a customer cannot email a share to their own address, and the existing self-referral fraud check applies to their orders.
+* New "Share & Earn" admin screen: enrolled sharers, shares by channel, most shared products, recent share log, referrals and commission earned.
+* New "Shares" tab in the front-end affiliate portal so customers can see their own share history and copy their links.
+* Share & Earn is ON by default in this version, at 5% for sharers — switch it off or change the rate under Smart Affiliate > Settings > Share & Earn.
+* New filter `wsam_pre_resolve_commission_rate` lets a programme fix its own rate ahead of product/category overrides; the sharer rate now correctly beats per-product and per-category affiliate rates.
+* New `wp_wsam_shares` table (DB schema 1.4.0). Referrals, commissions, payouts and reports all flow through the existing pipeline.
 
 = 1.1.0 =
 * Added personalized affiliate custom slugs (e.g. ?ref=your-name) with uniqueness and reserved-word validation.

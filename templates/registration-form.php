@@ -26,32 +26,45 @@ if ( ! defined( 'ABSPATH' ) ) {
 				<input type="text" name="wsam_hp" tabindex="-1" autocomplete="off" value="" /></label>
 		</div>
 
+		<?php
+		$wsam_logged_in = is_user_logged_in();
+		$wsam_user      = $wsam_logged_in ? wp_get_current_user() : null;
+		?>
+
+		<?php if ( ! $wsam_logged_in ) : ?>
+			<p class="wsam-login-hint"><?php esc_html_e( 'Already have an account on this store?', 'woocommerce-smart-affiliate-manager' ); ?>
+				<a href="<?php echo esc_url( wp_login_url( get_permalink() ) ); ?>"><?php esc_html_e( 'Log in first', 'woocommerce-smart-affiliate-manager' ); ?></a></p>
+		<?php endif; ?>
+
 		<p><label><?php esc_html_e( 'Full name', 'woocommerce-smart-affiliate-manager' ); ?> *<br>
-			<input type="text" name="full_name" required /></label></p>
+			<input type="text" name="full_name" required autocomplete="name" value="<?php echo $wsam_user ? esc_attr( $wsam_user->display_name ) : ''; ?>" /></label></p>
 
 		<p><label><?php esc_html_e( 'Email', 'woocommerce-smart-affiliate-manager' ); ?> *<br>
-			<input type="email" name="email" required /></label></p>
+			<input type="email" name="email" required autocomplete="email" value="<?php echo $wsam_user ? esc_attr( $wsam_user->user_email ) : ''; ?>" <?php echo $wsam_user ? 'readonly' : ''; ?> /></label></p>
 
-		<p><label><?php esc_html_e( 'Website / Social media URL', 'woocommerce-smart-affiliate-manager' ); ?><br>
-			<input type="url" name="website" /></label></p>
+		<?php if ( ! $wsam_logged_in ) : ?>
+			<p><label><?php esc_html_e( 'Password', 'woocommerce-smart-affiliate-manager' ); ?> *<br>
+				<input type="password" name="wsam_password" required minlength="8" autocomplete="new-password" /></label>
+				<small><?php esc_html_e( 'At least 8 characters. You will use your email and this password to log in.', 'woocommerce-smart-affiliate-manager' ); ?></small></p>
 
-		<p><label><?php esc_html_e( 'Phone number', 'woocommerce-smart-affiliate-manager' ); ?><br>
-			<input type="text" name="phone" /></label></p>
+			<p><label><?php esc_html_e( 'Confirm password', 'woocommerce-smart-affiliate-manager' ); ?> *<br>
+				<input type="password" name="wsam_password_confirm" required minlength="8" autocomplete="new-password" /></label></p>
+		<?php endif; ?>
 
-		<p><label><?php esc_html_e( 'Payment email (PayPal)', 'woocommerce-smart-affiliate-manager' ); ?><br>
-			<input type="email" name="payment_email" /></label></p>
+		<p><label><?php esc_html_e( 'Website / Social media link', 'woocommerce-smart-affiliate-manager' ); ?> *<br>
+			<input type="text" name="website" required inputmode="url" autocomplete="url" placeholder="<?php esc_attr_e( 'e.g. instagram.com/yourname', 'woocommerce-smart-affiliate-manager' ); ?>" value="<?php echo isset( $_POST['website'] ) ? esc_attr( sanitize_text_field( wp_unslash( $_POST['website'] ) ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification ?>" /></label></p>
 
-		<p><label><?php esc_html_e( 'Bank name', 'woocommerce-smart-affiliate-manager' ); ?><br>
-			<input type="text" name="bank_name" /></label></p>
+		<p><label><?php esc_html_e( 'Mobile number', 'woocommerce-smart-affiliate-manager' ); ?> *<br>
+			<input type="tel" name="phone" required inputmode="tel" autocomplete="tel" pattern="[0-9+ \-]{8,20}" title="<?php esc_attr_e( 'Please enter a valid mobile number (e.g. 012-345 6789).', 'woocommerce-smart-affiliate-manager' ); ?>" placeholder="<?php esc_attr_e( 'e.g. 012-345 6789', 'woocommerce-smart-affiliate-manager' ); ?>" value="<?php echo isset( $_POST['phone'] ) ? esc_attr( sanitize_text_field( wp_unslash( $_POST['phone'] ) ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification ?>" /></label></p>
 
-		<p><label><?php esc_html_e( 'Bank account name', 'woocommerce-smart-affiliate-manager' ); ?><br>
-			<input type="text" name="bank_account_name" /></label></p>
+		<p><label><?php esc_html_e( 'Bank name', 'woocommerce-smart-affiliate-manager' ); ?> *<br>
+			<input type="text" name="bank_name" required value="<?php echo isset( $_POST['bank_name'] ) ? esc_attr( sanitize_text_field( wp_unslash( $_POST['bank_name'] ) ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification ?>" /></label></p>
 
-		<p><label><?php esc_html_e( 'Bank account number', 'woocommerce-smart-affiliate-manager' ); ?><br>
-			<input type="text" name="bank_account_number" /></label></p>
+		<p><label><?php esc_html_e( 'Bank account name', 'woocommerce-smart-affiliate-manager' ); ?> *<br>
+			<input type="text" name="bank_account_name" required value="<?php echo isset( $_POST['bank_account_name'] ) ? esc_attr( sanitize_text_field( wp_unslash( $_POST['bank_account_name'] ) ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification ?>" /></label></p>
 
-		<p><label><?php esc_html_e( 'Reason for joining', 'woocommerce-smart-affiliate-manager' ); ?><br>
-			<textarea name="reason" rows="3"></textarea></label></p>
+		<p><label><?php esc_html_e( 'Bank account number', 'woocommerce-smart-affiliate-manager' ); ?> *<br>
+			<input type="text" name="bank_account_number" required inputmode="numeric" pattern="[0-9 \-]{6,30}" title="<?php esc_attr_e( 'Numbers only (spaces and dashes are allowed).', 'woocommerce-smart-affiliate-manager' ); ?>" value="<?php echo isset( $_POST['bank_account_number'] ) ? esc_attr( sanitize_text_field( wp_unslash( $_POST['bank_account_number'] ) ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification ?>" /></label></p>
 
 		<p><label><input type="checkbox" name="agree_terms" value="1" required /> <?php esc_html_e( 'I agree to the affiliate program terms.', 'woocommerce-smart-affiliate-manager' ); ?></label></p>
 

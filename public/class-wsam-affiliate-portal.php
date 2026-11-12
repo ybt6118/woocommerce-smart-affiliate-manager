@@ -75,6 +75,10 @@ class WSAM_Affiliate_Portal {
 
 		$current = ( new WSAM_Affiliate() )->current();
 		if ( $current ) {
+			$notice = $this->flash();
+			if ( $notice ) {
+				return '<div class="wsam-portal wsam-registration"><div class="wsam-notice wsam-notice-' . esc_attr( $notice['type'] ) . '">' . esc_html( $notice['message'] ) . '</div></div>';
+			}
 			return '<p>' . esc_html__( 'You are already registered as an affiliate.', 'woocommerce-smart-affiliate-manager' ) . '</p>';
 		}
 
@@ -260,23 +264,82 @@ class WSAM_Affiliate_Portal {
 			return;
 		}
 
+		// Website / social link and bank details are compulsory (since 1.8.8).
+		// Checked before any account is created so a rejected form leaves nothing behind.
+		$website = isset( $raw['website'] ) ? trim( sanitize_text_field( $raw['website'] ) ) : '';
+		if ( '' !== $website && ! preg_match( '#^https?://#i', $website ) ) {
+			$website = 'https://' . ltrim( $website, '/' );
+		}
+		$website = esc_url_raw( $website, array( 'http', 'https' ) );
+		if ( '' === $website || ! wp_http_validate_url( $website ) ) {
+			$this->set_flash( 'error', __( 'Please enter your website or social media link.', 'woocommerce-smart-affiliate-manager' ) );
+			return;
+		}
+
+		$bank_name           = isset( $raw['bank_name'] ) ? trim( sanitize_text_field( $raw['bank_name'] ) ) : '';
+		$bank_account_name   = isset( $raw['bank_account_name'] ) ? trim( sanitize_text_field( $raw['bank_account_name'] ) ) : '';
+		$bank_account_number = isset( $raw['bank_account_number'] ) ? trim( sanitize_text_field( $raw['bank_account_number'] ) ) : '';
+		if ( '' === $bank_name || '' === $bank_account_name || '' === $bank_account_number ) {
+			$this->set_flash( 'error', __( 'Please fill in your bank name, bank account name and bank account number.', 'woocommerce-smart-affiliate-manager' ) );
+			return;
+		}
+		if ( ! preg_match( '/^[0-9 \-]{6,30}$/', $bank_account_number ) ) {
+			$this->set_flash( 'error', __( 'Bank account number should contain numbers only.', 'woocommerce-smart-affiliate-manager' ) );
+			return;
+		}
+
+		$phone = isset( $raw['phone'] ) ? trim( sanitize_text_field( $raw['phone'] ) ) : '';
+		if ( '' === $phone ) {
+			$this->set_flash( 'error', __( 'Please fill in your mobile number.', 'woocommerce-smart-affiliate-manager' ) );
+			return;
+		}
+		$phone_digits = strlen( preg_replace( '/\D+/', '', $phone ) );
+		if ( ! preg_match( '/^[0-9+ \-]+$/', $phone ) || $phone_digits < 8 || $phone_digits > 15 ) {
+			$this->set_flash( 'error', __( 'Please enter a valid mobile number.', 'woocommerce-smart-affiliate-manager' ) );
+			return;
+		}
+
 		// Resolve or create the user account.
+		$new_account = false;
 		if ( is_user_logged_in() ) {
 			$user_id = get_current_user_id();
 		} else {
-			$existing = get_user_by( 'email', $email );
-			if ( $existing ) {
-				$user_id = $existing->ID;
-			} else {
-				$password = wp_generate_password( 16 );
-				$user_id  = wp_create_user( $email, $password, $email );
-				if ( is_wp_error( $user_id ) ) {
-					$this->set_flash( 'error', $user_id->get_error_message() );
-					return;
-				}
-				wp_update_user( array( 'ID' => $user_id, 'display_name' => $name, 'role' => 'wsam_affiliate' ) );
-				wp_new_user_notification( $user_id, null, 'user' );
+			// Existing accounts must log in first; never attach an application
+			// to an account the visitor has not proven they own.
+			if ( email_exists( $email ) ) {
+				$this->set_flash( 'error', __( 'An account with this email already exists. Please log in first, then come back to this page to apply.', 'woocommerce-smart-affiliate-manager' ) );
+				return;
 			}
+
+			$password = isset( $_POST['wsam_password'] ) ? (string) $_POST['wsam_password'] : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- passwords are not sanitised.
+			$confirm  = isset( $_POST['wsam_password_confirm'] ) ? (string) $_POST['wsam_password_confirm'] : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+			if ( strlen( $password ) < 8 ) {
+				$this->set_flash( 'error', __( 'Please choose a password of at least 8 characters.', 'woocommerce-smart-affiliate-manager' ) );
+				return;
+			}
+			if ( $password !== $confirm ) {
+				$this->set_flash( 'error', __( 'The two passwords do not match.', 'woocommerce-smart-affiliate-manager' ) );
+				return;
+			}
+
+			$name_parts = preg_split( '/\s+/', $name, 2 );
+			$user_id    = wp_insert_user(
+				array(
+					'user_login'   => $email,
+					'user_email'   => $email,
+					'user_pass'    => $password,
+					'display_name' => $name,
+					'first_name'   => $name_parts[0],
+					'last_name'    => isset( $name_parts[1] ) ? $name_parts[1] : '',
+					'role'         => 'wsam_affiliate',
+				)
+			);
+			if ( is_wp_error( $user_id ) ) {
+				$this->set_flash( 'error', $user_id->get_error_message() );
+				return;
+			}
+			$new_account = true;
+			// No "set your password" email: the user chose their password above.
 		}
 
 		// Prevent duplicate affiliate.
@@ -289,15 +352,38 @@ class WSAM_Affiliate_Portal {
 			array(
 				'user_id'             => $user_id,
 				'payment_email'       => isset( $raw['payment_email'] ) ? sanitize_email( $raw['payment_email'] ) : $email,
-				'bank_name'           => isset( $raw['bank_name'] ) ? sanitize_text_field( $raw['bank_name'] ) : '',
-				'bank_account_name'   => isset( $raw['bank_account_name'] ) ? sanitize_text_field( $raw['bank_account_name'] ) : '',
-				'bank_account_number' => isset( $raw['bank_account_number'] ) ? sanitize_text_field( $raw['bank_account_number'] ) : '',
+				'bank_name'           => $bank_name,
+				'bank_account_name'   => $bank_account_name,
+				'bank_account_number' => $bank_account_number,
 				'notes'               => isset( $raw['reason'] ) ? sanitize_textarea_field( $raw['reason'] ) : '',
 			)
 		);
 
 		if ( $id ) {
-			$this->set_flash( 'success', __( 'Thank you! Your affiliate application has been received.', 'woocommerce-smart-affiliate-manager' ) );
+			if ( '' !== $website ) {
+				update_user_meta( $user_id, WSAM_Affiliate::META_WEBSITE, $website );
+			}
+			if ( '' !== $phone ) {
+				update_user_meta( $user_id, WSAM_Affiliate::META_PHONE, $phone );
+			}
+			if ( $new_account ) {
+				// Log the new user straight in.
+				wp_set_current_user( $user_id );
+				wp_set_auth_cookie( $user_id, true, is_ssl() );
+				do_action( 'wp_login', $email, get_user_by( 'id', $user_id ) );
+			}
+
+			$created = ( new WSAM_Affiliate() )->get( $id );
+			if ( $created && 'approved' === $created->status ) {
+				$message = $new_account
+					? __( 'Welcome! Your account has been created and you are now logged in. Your affiliate account is active.', 'woocommerce-smart-affiliate-manager' )
+					: __( 'Thank you! Your affiliate account is active.', 'woocommerce-smart-affiliate-manager' );
+			} else {
+				$message = $new_account
+					? __( 'Thank you! Your account has been created and you are now logged in. Your affiliate application is pending review; you will receive an email once it is approved.', 'woocommerce-smart-affiliate-manager' )
+					: __( 'Thank you! Your affiliate application has been received and is pending review.', 'woocommerce-smart-affiliate-manager' );
+			}
+			$this->set_flash( 'success', $message );
 		} else {
 			$this->set_flash( 'error', __( 'Something went wrong. Please try again.', 'woocommerce-smart-affiliate-manager' ) );
 		}
@@ -370,13 +456,24 @@ class WSAM_Affiliate_Portal {
 			$slug = sanitize_title( $raw['custom_slug'] );
 		}
 
+		// When the affiliate doesn't name the link, build a clean, readable slug
+		// from their name + what the link points to (e.g. "drchris-2-beverages")
+		// instead of a random hash, so the shareable link stays easy to read.
+		if ( '' === $slug ) {
+			$slug = ( new WSAM_Link_Manager() )->generate_slug(
+				$this->default_link_slug_base( $affiliate, $type, $product_id, $category_id )
+			);
+		} else {
+			$slug = ( new WSAM_Link_Manager() )->generate_slug( $slug );
+		}
+
 		$id = ( new WSAM_Link_Manager() )->create(
 			array(
 				'affiliate_id'    => $affiliate->id,
 				'link_type'       => $type,
 				'product_id'      => $product_id ? $product_id : null,
 				'category_id'     => $category_id ? $category_id : null,
-				'link_slug'       => $slug ? $slug : ( new WSAM_Link_Manager() )->generate_slug(),
+				'link_slug'       => $slug,
 				'discount_type'   => $discount_type,
 				'discount_amount' => $discount_amount,
 			)
@@ -385,6 +482,36 @@ class WSAM_Affiliate_Portal {
 		if ( $id ) {
 			$this->set_flash( 'success', __( 'Your link was created.', 'woocommerce-smart-affiliate-manager' ) );
 		}
+	}
+
+	/**
+	 * Build a readable base slug for a new link from the affiliate's name and
+	 * what the link points to, e.g. "drchris-2-beverages" or "drchris-2-store".
+	 *
+	 * @param object $affiliate   Affiliate row.
+	 * @param string $type        store|product|category.
+	 * @param int    $product_id  Product id (product links).
+	 * @param int    $category_id Category id (category links).
+	 * @return string
+	 */
+	private function default_link_slug_base( $affiliate, $type, $product_id, $category_id ) {
+		$base  = strtolower( ( new WSAM_Affiliate() )->referral_code( $affiliate ) );
+		$label = 'store';
+
+		if ( 'product' === $type && $product_id ) {
+			$p = wc_get_product( $product_id );
+			if ( $p ) {
+				$label = $p->get_name();
+			}
+		} elseif ( 'category' === $type && $category_id ) {
+			$term = get_term( $category_id, 'product_cat' );
+			if ( $term && ! is_wp_error( $term ) ) {
+				$label = $term->name;
+			}
+		}
+
+		$slug = sanitize_title( $base . '-' . $label );
+		return $slug ? $slug : $base;
 	}
 
 	/**
@@ -401,12 +528,25 @@ class WSAM_Affiliate_Portal {
 		}
 		$raw = wp_unslash( $_POST );
 
-		$fields = array(
-			'payment_email'       => isset( $raw['payment_email'] ) ? sanitize_email( $raw['payment_email'] ) : '',
-			'bank_name'           => isset( $raw['bank_name'] ) ? sanitize_text_field( $raw['bank_name'] ) : '',
-			'bank_account_name'   => isset( $raw['bank_account_name'] ) ? sanitize_text_field( $raw['bank_account_name'] ) : '',
-			'bank_account_number' => isset( $raw['bank_account_number'] ) ? sanitize_text_field( $raw['bank_account_number'] ) : '',
-		);
+		/*
+		 * Only touch fields the form actually submitted. Store-credit sharers
+		 * see a form without the bank / PayPal inputs, and blanking their saved
+		 * details on every profile save would break payout and self-referral
+		 * email matching.
+		 */
+		$fields = array();
+		if ( isset( $raw['payment_email'] ) ) {
+			$fields['payment_email'] = sanitize_email( $raw['payment_email'] );
+		}
+		if ( isset( $raw['bank_name'] ) ) {
+			$fields['bank_name'] = sanitize_text_field( $raw['bank_name'] );
+		}
+		if ( isset( $raw['bank_account_name'] ) ) {
+			$fields['bank_account_name'] = sanitize_text_field( $raw['bank_account_name'] );
+		}
+		if ( isset( $raw['bank_account_number'] ) ) {
+			$fields['bank_account_number'] = sanitize_text_field( $raw['bank_account_number'] );
+		}
 
 		// Custom referral slug — only when permitted for this affiliate.
 		if ( isset( $raw['custom_slug'] ) && $affiliate_model->can_set_own_slug( $affiliate ) ) {
