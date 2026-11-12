@@ -56,6 +56,25 @@ class WSAM_Commission {
 	 * @return array { type: percentage|fixed, rate: float }
 	 */
 	public function resolve_rate( $affiliate, $product_id, $link = null ) {
+		/*
+		 * 0. Pre-resolution override. Runs ahead of every other rule so a
+		 * programme with its own fixed economics (e.g. Share & Earn customer
+		 * sharers) is never paid a product- or category-level affiliate rate
+		 * that was meant for real affiliates.
+		 *
+		 * @param mixed       $rate       Null, or array{type,rate} to short-circuit.
+		 * @param object      $affiliate  Affiliate row.
+		 * @param int         $product_id Product id.
+		 * @param object|null $link       Link row.
+		 */
+		$pre = apply_filters( 'wsam_pre_resolve_commission_rate', null, $affiliate, $product_id, $link );
+		if ( is_array( $pre ) && isset( $pre['type'], $pre['rate'] ) ) {
+			return array(
+				'type' => sanitize_key( $pre['type'] ),
+				'rate' => (float) $pre['rate'],
+			);
+		}
+
 		// 1. Link-level.
 		if ( $link && isset( $link->commission_type ) && 'default' !== $link->commission_type && ! is_null( $link->commission_rate ) ) {
 			return array(
@@ -89,20 +108,23 @@ class WSAM_Commission {
 			}
 		}
 
-		// 4. Affiliate-level.
-		if ( $affiliate && ! empty( $affiliate->commission_type ) && (float) $affiliate->commission_rate > 0 ) {
-			return array(
-				'type' => $affiliate->commission_type,
-				'rate' => (float) $affiliate->commission_rate,
-			);
-		}
-
-		// 4.5 Tier / group level (via filter, e.g. WSAM_Affiliate_Groups).
+		// 4. Tier / group level (via filter, e.g. WSAM_Affiliate_Groups).
+		// Checked before the affiliate's own rate: every affiliate record is
+		// created with the global default rate, so if the affiliate rate came
+		// first a tier's commission would never be used.
 		$filtered = apply_filters( 'wsam_resolve_commission_rate', null, $affiliate, $product_id, $link );
 		if ( is_array( $filtered ) && isset( $filtered['type'], $filtered['rate'] ) ) {
 			return array(
 				'type' => sanitize_key( $filtered['type'] ),
 				'rate' => (float) $filtered['rate'],
+			);
+		}
+
+		// 4.5 Affiliate-level (used when the affiliate is not in a tier, or the tier has no rate).
+		if ( $affiliate && ! empty( $affiliate->commission_type ) && (float) $affiliate->commission_rate > 0 ) {
+			return array(
+				'type' => $affiliate->commission_type,
+				'rate' => (float) $affiliate->commission_rate,
 			);
 		}
 

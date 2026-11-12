@@ -294,13 +294,29 @@ class WSAM_Link_Manager {
 	}
 
 	/**
-	 * Build a shareable URL for a link row.
+	 * Build the clean shareable URL for a link row.
 	 *
-	 * @param object $link      Link row.
-	 * @param string $affiliate_code Affiliate code.
+	 * Every generated link is now a clean text link — home_url('/its-slug') —
+	 * instead of a target URL with a ?ref=&wsam_link= query string. Visiting it
+	 * sets attribution and forwards the visitor to the link's real destination
+	 * (see build_target_url() and WSAM_Tracking::capture_pretty_referral()).
+	 *
+	 * @param object $link           Link row.
+	 * @param string $affiliate_code Affiliate code (unused; kept for compat).
 	 * @return string
 	 */
-	public function build_url( $link, $affiliate_code ) {
+	public function build_url( $link, $affiliate_code = '' ) {
+		unset( $affiliate_code );
+		return home_url( '/' . rawurlencode( $link->link_slug ) );
+	}
+
+	/**
+	 * The real destination a link forwards to (product / category / store).
+	 *
+	 * @param object $link Link row.
+	 * @return string
+	 */
+	public function build_target_url( $link ) {
 		$target = $link->target_url;
 		if ( ! $target ) {
 			if ( 'product' === $link->link_type && $link->product_id ) {
@@ -314,8 +330,6 @@ class WSAM_Link_Manager {
 				$target = home_url( '/' );
 			}
 		}
-
-		$affiliate = new WSAM_Affiliate();
-		return $affiliate->referral_url( $affiliate_code, $target, $link->link_slug );
+		return $target ? $target : home_url( '/' );
 	}
 }

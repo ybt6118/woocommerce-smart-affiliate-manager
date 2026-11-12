@@ -107,8 +107,17 @@ $show_category      = $allow_category && ! empty( $allowed_categories );
 		<?php // Customer discounts are configured by the store admin in the backend (Discount Rules), not by affiliates. ?>
 
 		<?php if ( $allow_slug ) : ?>
-		<p><label><?php esc_html_e( 'Custom slug (optional)', 'woocommerce-smart-affiliate-manager' ); ?><br>
-			<input type="text" name="custom_slug" /></label></p>
+		<p><label><?php esc_html_e( 'Custom link name (optional)', 'woocommerce-smart-affiliate-manager' ); ?><br>
+			<input type="text" name="custom_slug" placeholder="<?php esc_attr_e( 'e.g. my-beverages', 'woocommerce-smart-affiliate-manager' ); ?>" />
+			<small>
+				<?php
+				printf(
+					/* translators: %s: the store URL prefix, e.g. yourstore.com/. */
+					esc_html__( 'Your link will be %s followed by this name. Leave blank and we\'ll create a clean name for you. Letters, numbers and dashes only.', 'woocommerce-smart-affiliate-manager' ),
+					esc_html( trailingslashit( home_url( '/' ) ) )
+				);
+				?>
+			</small></label></p>
 		<?php endif; ?>
 
 		<p><button type="submit" name="wsam_generate_link" class="wsam-btn"><?php esc_html_e( 'Generate Link', 'woocommerce-smart-affiliate-manager' ); ?></button></p>

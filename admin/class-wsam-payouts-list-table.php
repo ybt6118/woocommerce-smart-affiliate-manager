@@ -38,6 +38,7 @@ class WSAM_Payouts_List_Table extends WP_List_Table {
 	 */
 	public function get_columns() {
 		return array(
+			'cb'        => '<input type="checkbox" />',
 			'id'        => __( 'ID', 'woocommerce-smart-affiliate-manager' ),
 			'affiliate' => __( 'Affiliate', 'woocommerce-smart-affiliate-manager' ),
 			'amount'    => __( 'Amount', 'woocommerce-smart-affiliate-manager' ),
@@ -45,6 +46,28 @@ class WSAM_Payouts_List_Table extends WP_List_Table {
 			'status'    => __( 'Status', 'woocommerce-smart-affiliate-manager' ),
 			'reference' => __( 'Reference', 'woocommerce-smart-affiliate-manager' ),
 			'created_at'=> __( 'Created', 'woocommerce-smart-affiliate-manager' ),
+		);
+	}
+
+	/**
+	 * Checkbox column (since 1.8.7).
+	 *
+	 * @param object $item Row.
+	 * @return string
+	 */
+	protected function column_cb( $item ) {
+		return sprintf( '<input type="checkbox" name="payout_ids[]" value="%d" />', (int) $item->id );
+	}
+
+	/**
+	 * Bulk actions (since 1.8.7).
+	 *
+	 * @return array
+	 */
+	protected function get_bulk_actions() {
+		return array(
+			'export_xlsx' => __( 'Export selected to Excel', 'woocommerce-smart-affiliate-manager' ),
+			'mark_paid'   => __( 'Mark as Paid', 'woocommerce-smart-affiliate-manager' ),
 		);
 	}
 
@@ -93,7 +116,7 @@ class WSAM_Payouts_List_Table extends WP_List_Table {
 	 */
 	protected function column_affiliate( $item ) {
 		$a = ( new WSAM_Affiliate() )->get( $item->affiliate_id );
-		return $a ? esc_html( $a->affiliate_code ) : '&mdash;';
+		return WSAM_Affiliate::admin_label( $a, (int) $item->affiliate_id );
 	}
 
 	/**
@@ -147,6 +170,29 @@ class WSAM_Payouts_List_Table extends WP_List_Table {
 	}
 
 	/**
+	 * Filters from the request: affiliate_id, status, date_from, date_to.
+	 *
+	 * @since 1.8.7
+	 * @return array
+	 */
+	public static function current_filters() {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- read-only list filters.
+		$date = function ( $key ) {
+			$v = isset( $_REQUEST[ $key ] ) ? sanitize_text_field( wp_unslash( $_REQUEST[ $key ] ) ) : '';
+			return preg_match( '/^\d{4}-\d{2}-\d{2}$/', $v ) ? $v : '';
+		};
+		$status = isset( $_REQUEST['status'] ) ? sanitize_key( wp_unslash( $_REQUEST['status'] ) ) : '';
+		$filters = array(
+			'affiliate_id' => isset( $_REQUEST['filter_affiliate'] ) ? absint( wp_unslash( $_REQUEST['filter_affiliate'] ) ) : 0,
+			'status'       => in_array( $status, WSAM_Payout::statuses(), true ) ? $status : '',
+			'date_from'    => $date( 'date_from' ),
+			'date_to'      => $date( 'date_to' ),
+		);
+		// phpcs:enable
+		return $filters;
+	}
+
+	/**
 	 * Prepare items.
 	 */
 	public function prepare_items() {
@@ -154,20 +200,14 @@ class WSAM_Payouts_List_Table extends WP_List_Table {
 		$per_page = 20;
 		$page     = $this->get_pagenum();
 
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- read-only list filters.
-		$args = array(
-			'affiliate_id' => isset( $_REQUEST['affiliate_id'] ) ? absint( wp_unslash( $_REQUEST['affiliate_id'] ) ) : 0,
-			'status'       => isset( $_REQUEST['status'] ) ? sanitize_key( wp_unslash( $_REQUEST['status'] ) ) : '',
-			'per_page'     => $per_page,
-			'page'         => $page,
-		);
-		// phpcs:enable
+		$args = self::current_filters();
+		$total = $model->count_filtered( $args );
 
-		$this->items           = $model->query( $args );
+		$this->items           = $model->query( array_merge( $args, array( 'per_page' => $per_page, 'page' => $page ) ) );
 		$this->_column_headers = array( $this->get_columns(), array(), array() );
 		$this->set_pagination_args(
 			array(
-				'total_items' => count( $this->items ) + ( ( $page - 1 ) * $per_page ),
+				'total_items' => $total,
 				'per_page'    => $per_page,
 			)
 		);

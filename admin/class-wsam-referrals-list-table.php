@@ -42,7 +42,8 @@ class WSAM_Referrals_List_Table extends WP_List_Table {
 			'id'         => __( 'ID', 'woocommerce-smart-affiliate-manager' ),
 			'affiliate'  => __( 'Affiliate', 'woocommerce-smart-affiliate-manager' ),
 			'order'      => __( 'Order', 'woocommerce-smart-affiliate-manager' ),
-			'source'     => __( 'Source', 'woocommerce-smart-affiliate-manager' ),
+			'customer'   => __( 'Customer', 'woocommerce-smart-affiliate-manager' ),
+			'order_total' => __( 'Order Amount', 'woocommerce-smart-affiliate-manager' ),
 			'commission' => __( 'Commission', 'woocommerce-smart-affiliate-manager' ),
 			'status'     => __( 'Status', 'woocommerce-smart-affiliate-manager' ),
 			'created_at' => __( 'Date', 'woocommerce-smart-affiliate-manager' ),
@@ -108,7 +109,7 @@ class WSAM_Referrals_List_Table extends WP_List_Table {
 	 */
 	protected function column_affiliate( $item ) {
 		$a = ( new WSAM_Affiliate() )->get( $item->affiliate_id );
-		return $a ? esc_html( $a->affiliate_code ) : '&mdash;';
+		return WSAM_Affiliate::admin_label( $a, (int) $item->affiliate_id );
 	}
 
 	/**
@@ -126,13 +127,27 @@ class WSAM_Referrals_List_Table extends WP_List_Table {
 	}
 
 	/**
-	 * Source column.
+	 * Customer column: the order's customer name (since 1.8.7, replaces Source).
 	 *
 	 * @param object $item Row.
 	 * @return string
 	 */
-	protected function column_source( $item ) {
-		return esc_html( ucfirst( $item->referral_source ) );
+	protected function column_customer( $item ) {
+		if ( ! $item->order_id ) {
+			return '&mdash;';
+		}
+		list( $name ) = WSAM_Reports::order_customer( $item->order_id );
+		return '' !== $name ? esc_html( $name ) : '&mdash;';
+	}
+
+	/**
+	 * Order amount column (since 1.8.7).
+	 *
+	 * @param object $item Row.
+	 * @return string
+	 */
+	protected function column_order_total( $item ) {
+		return wp_kses_post( wc_price( (float) $item->order_total ) );
 	}
 
 	/**
@@ -142,7 +157,11 @@ class WSAM_Referrals_List_Table extends WP_List_Table {
 	 * @return string
 	 */
 	protected function column_commission( $item ) {
-		return wp_kses_post( wc_price( (float) $item->commission_amount ) );
+		$out = wp_kses_post( wc_price( (float) $item->commission_amount ) );
+		if ( WSAM_Upline::is_upline_referral( $item ) ) {
+			$out .= '<br><small>' . esc_html__( 'Upline commission', 'woocommerce-smart-affiliate-manager' ) . '</small>';
+		}
+		return $out;
 	}
 
 	/**

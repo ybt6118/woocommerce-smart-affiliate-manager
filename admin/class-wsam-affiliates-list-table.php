@@ -90,6 +90,9 @@ class WSAM_Affiliates_List_Table extends WP_List_Table {
 			'edit' => sprintf( '<a href="%s">%s</a>', esc_url( $edit ), esc_html__( 'Edit', 'woocommerce-smart-affiliate-manager' ) ),
 		);
 
+		if ( 'approved' === $item->status ) {
+			$actions['resend_approval'] = $this->action_link( 'resend_approval', $item->id, __( 'Resend Approval Email', 'woocommerce-smart-affiliate-manager' ), true );
+		}
 		if ( 'approved' !== $item->status ) {
 			$actions['approve'] = $this->action_link( 'approve', $item->id, __( 'Approve', 'woocommerce-smart-affiliate-manager' ) );
 		}
@@ -167,10 +170,24 @@ class WSAM_Affiliates_List_Table extends WP_List_Table {
 	 * @return string
 	 */
 	protected function column_commission( $item ) {
-		if ( 'percentage' === $item->commission_type ) {
-			return esc_html( rtrim( rtrim( number_format( (float) $item->commission_rate, 2 ), '0' ), '.' ) ) . '%';
+		// Only show a rate once the affiliate is approved AND placed in a tier,
+		// so the team is not misled by the default rate on pending records.
+		if ( 'approved' !== $item->status || empty( $item->group_id ) || ! class_exists( 'WSAM_Affiliate_Groups' ) ) {
+			return '<span style="color:#646970;">&mdash;</span>';
 		}
-		return wp_kses_post( wc_price( (float) $item->commission_rate ) );
+		$group = ( new WSAM_Affiliate_Groups() )->get( (int) $item->group_id );
+		if ( ! $group ) {
+			return '<span style="color:#646970;">&mdash;</span>';
+		}
+		// Mirror WSAM_Affiliate_Groups::filter_rate(): a tier with no rate falls back to the affiliate's own rate.
+		$type = (float) $group->commission_rate > 0 ? $group->commission_type : $item->commission_type;
+		$rate = (float) $group->commission_rate > 0 ? (float) $group->commission_rate : (float) $item->commission_rate;
+		if ( 'percentage' === $type ) {
+			$value = esc_html( rtrim( rtrim( number_format( $rate, 2 ), '0' ), '.' ) ) . '%';
+		} else {
+			$value = wp_kses_post( wc_price( $rate ) );
+		}
+		return $value . '<br><small>' . esc_html( $group->name ) . '</small>';
 	}
 
 	/**
@@ -205,6 +222,7 @@ class WSAM_Affiliates_List_Table extends WP_List_Table {
 			'reject'  => __( 'Reject', 'woocommerce-smart-affiliate-manager' ),
 			'suspend' => __( 'Suspend', 'woocommerce-smart-affiliate-manager' ),
 			'delete'  => __( 'Delete', 'woocommerce-smart-affiliate-manager' ),
+			'resend_approval' => __( 'Resend Approval Email', 'woocommerce-smart-affiliate-manager' ),
 		);
 	}
 

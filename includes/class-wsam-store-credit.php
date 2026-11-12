@@ -116,6 +116,11 @@ class WSAM_Store_Credit {
 			$coupon->set_discount_type( 'fixed_cart' );
 			$coupon->set_amount( round( $amount, wc_get_price_decimals() ) );
 			$coupon->set_individual_use( false );
+			$sc_days = absint( ( new WSAM_Settings() )->get( 'store_credit_coupon_expiry_days', 0 ) );
+			if ( $sc_days ) {
+				$expires = ( new DateTime( 'now', wp_timezone() ) )->modify( '+' . $sc_days . ' days' )->setTime( 23, 59, 59 );
+				$coupon->set_date_expires( $expires->getTimestamp() );
+			}
 			if ( $email ) {
 				$coupon->set_email_restrictions( array( $email ) );
 			}

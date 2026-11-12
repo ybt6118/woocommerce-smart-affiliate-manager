@@ -26,6 +26,14 @@ class WSAM_Deactivator {
 		}
 		wp_clear_scheduled_hook( 'wsam_daily_cleanup' );
 
-		flush_rewrite_rules();
+		/*
+		 * Drop the rewrite rules. flush_rewrite_rules() would be useless here —
+		 * the plugin is still loaded at this point, so our My Account endpoint
+		 * would simply be written back in. Deleting the option makes WordPress
+		 * rebuild them lazily on the next front-end request, by which time the
+		 * plugin is gone.
+		 */
+		delete_option( 'wsam_credit_endpoint_version' );
+		delete_option( 'rewrite_rules' );
 	}
 }

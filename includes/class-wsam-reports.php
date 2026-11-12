@@ -73,7 +73,7 @@ class WSAM_Reports {
 		$ref = WSAM_Database::referrals();
 		$aff = WSAM_Database::affiliates();
 		$sql = $wpdb->prepare(
-			"SELECT a.id, a.affiliate_code, COALESCE(SUM(r.commission_amount),0) AS total
+			"SELECT a.id, a.user_id, a.affiliate_code, a.payment_email, COALESCE(SUM(r.commission_amount),0) AS total
 			 FROM {$aff} a
 			 LEFT JOIN {$ref} r ON r.affiliate_id = a.id AND r.status IN ('approved','paid')
 			 GROUP BY a.id
@@ -82,6 +82,95 @@ class WSAM_Reports {
 			absint( $limit )
 		); // phpcs:ignore WordPress.DB.PreparedSQL
 		return $wpdb->get_results( $sql ); // phpcs:ignore WordPress.DB.PreparedSQL
+	}
+
+	/**
+	 * Customer name and phone for a WooCommerce order (billing first, then
+	 * shipping, then the customer's account name). Cached per request.
+	 *
+	 * @since 1.8.7
+	 * @param int $order_id Order ID.
+	 * @return array { 0: customer name, 1: phone }
+	 */
+	public static function order_customer( $order_id ) {
+		static $cache = array();
+		$order_id = (int) $order_id;
+		if ( isset( $cache[ $order_id ] ) ) {
+			return $cache[ $order_id ];
+		}
+		$name  = '';
+		$phone = '';
+		$order = ( $order_id && function_exists( 'wc_get_order' ) ) ? wc_get_order( $order_id ) : false;
+		if ( $order instanceof WC_Order ) {
+			$name = trim( $order->get_billing_first_name() . ' ' . $order->get_billing_last_name() );
+			if ( '' === $name ) {
+				$name = trim( $order->get_shipping_first_name() . ' ' . $order->get_shipping_last_name() );
+			}
+			if ( '' === $name && $order->get_customer_id() ) {
+				$user = get_userdata( (int) $order->get_customer_id() );
+				$name = $user ? (string) $user->display_name : '';
+			}
+			$phone = (string) $order->get_billing_phone();
+			if ( '' === $phone && method_exists( $order, 'get_shipping_phone' ) ) {
+				$phone = (string) $order->get_shipping_phone();
+			}
+		}
+		$cache[ $order_id ] = array( $name, $phone );
+		return $cache[ $order_id ];
+	}
+
+	/**
+	 * Unique customers referred by each affiliate (approved + paid referrals,
+	 * matching the "Approved + Paid Earnings" column). Customers are grouped
+	 * by phone number (or name when there is no phone).
+	 *
+	 * @since 1.8.7
+	 * @param int[] $affiliate_ids Affiliate IDs.
+	 * @return array affiliate_id => list of array( name, phone, orders ), most orders first.
+	 */
+	public function affiliate_customers( array $affiliate_ids ) {
+		global $wpdb;
+		$affiliate_ids = array_filter( array_map( 'absint', $affiliate_ids ) );
+		if ( ! $affiliate_ids ) {
+			return array();
+		}
+		$ref          = WSAM_Database::referrals();
+		$placeholders = implode( ',', array_fill( 0, count( $affiliate_ids ), '%d' ) );
+		$rows         = $wpdb->get_results( // phpcs:ignore WordPress.DB.PreparedSQL
+			$wpdb->prepare( // phpcs:ignore WordPress.DB.PreparedSQL
+				"SELECT affiliate_id, order_id FROM {$ref} WHERE affiliate_id IN ({$placeholders}) AND status IN ('approved','paid') ORDER BY created_at DESC",
+				$affiliate_ids
+			)
+		);
+
+		$out = array();
+		foreach ( (array) $rows as $row ) {
+			list( $name, $phone ) = self::order_customer( $row->order_id );
+			if ( '' === $name && '' === $phone ) {
+				$name = sprintf( '#%d', (int) $row->order_id );
+			}
+			$key = '' !== $phone ? 'p:' . preg_replace( '/\D+/', '', $phone ) : 'n:' . strtolower( $name );
+			$aid = (int) $row->affiliate_id;
+			if ( ! isset( $out[ $aid ][ $key ] ) ) {
+				$out[ $aid ][ $key ] = array(
+					'name'   => $name,
+					'phone'  => $phone,
+					'orders' => 0,
+				);
+			}
+			++$out[ $aid ][ $key ]['orders'];
+		}
+		foreach ( $out as $aid => $list ) {
+			$list = array_values( $list );
+			usort(
+				$list,
+				function ( $a, $b ) {
+					return $b['orders'] - $a['orders'];
+				}
+			);
+			$out[ $aid ] = $list;
+		}
+		return $out;
 	}
 
 	/**

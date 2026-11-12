@@ -276,6 +276,8 @@ class WSAM_Referral {
 			$where   .= ' AND status = %s';
 			$params[] = $status;
 		}
+		// Upline bonus rows are not orders the affiliate referred themselves.
+		$where .= " AND referral_source <> 'upline'";
 		$sql = "SELECT COUNT(*) FROM {$table} {$where}";
 		if ( $params ) {
 			$sql = $wpdb->prepare( $sql, $params ); // phpcs:ignore WordPress.DB.PreparedSQL

@@ -8,7 +8,7 @@ Tested up to: 6.6
 Requires PHP: 7.4
 WC requires at least: 7.0
 WC tested up to: 9.0
-Stable tag: 1.8.11
+Stable tag: 1.8.13
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Copyright: © 2026 Uniczen Creation Sdn. Bhd. 201501023514 (1148843-X). All rights reserved.
@@ -83,6 +83,23 @@ Not through the obvious routes. Sharing to their own email address is rejected, 
 Only a salted hash of the IP is stored (configurable), never the raw IP.
 
 == Changelog ==
+
+= 1.8.13 =
+**Settings**
+* Change: The Settings page is now split into tabs — General, Links, Discounts, Commission, Share & Earn, Store Credit, Payouts, Emails, Privacy & Fraud — instead of one long page. One Save button saves every tab; after saving you stay on the tab you were on.
+* Links from the Share & Earn and Store Credit screens (and "Send me a test" emails) open the matching settings tab.
+
+**Upline Commission**
+* Change: The one-level upline commission (added in 1.8.12) is switched off for now and shown as "Coming Soon" under Settings → Commission. No upline commission is created, affiliates are not linked to an upline at sign-up, and the upline fields / My Team section are hidden until it is released.
+
+= 1.8.12 =
+**Upline Commission (1 level)**
+* New: Settings → Commission → "Upline commission (%)". When an affiliate earns commission on an order, the affiliate who introduced them (their upline) earns this % of the same order amount. Only the direct upline is paid. 0 = off (default).
+* New: Affiliates who sign up through another affiliate's referral link are automatically linked to that affiliate as their upline.
+* New: "Upline (introducer)" field and a Downlines list on the affiliate edit screen — set by affiliate code, custom slug or ID.
+* New: "My Team" section on the affiliate portal overview (team members, team commission earned); team commissions are labelled in the portal reports, admin Referrals list and the order's affiliate box.
+* Upline commissions follow the order exactly like normal commissions: approved on completion, rejected on refund/cancel, included in payouts and store credit. Not created if the upline is not approved or bought the order themselves (unless self-referrals are allowed).
+* DB: adds an upline_id column to the affiliates table (automatic on update).
 
 = 1.8.11 =
 **Affiliate Registration**

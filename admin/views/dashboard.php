@@ -31,11 +31,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 		<div class="wsam-col">
 			<h2><?php esc_html_e( 'Top Affiliates', 'woocommerce-smart-affiliate-manager' ); ?></h2>
 			<table class="widefat striped">
-				<thead><tr><th><?php esc_html_e( 'Code', 'woocommerce-smart-affiliate-manager' ); ?></th><th><?php esc_html_e( 'Earnings', 'woocommerce-smart-affiliate-manager' ); ?></th></tr></thead>
+				<thead><tr><th><?php esc_html_e( 'Affiliate', 'woocommerce-smart-affiliate-manager' ); ?></th><th><?php esc_html_e( 'Earnings', 'woocommerce-smart-affiliate-manager' ); ?></th></tr></thead>
 				<tbody>
 				<?php if ( $top_affiliates ) : ?>
 					<?php foreach ( $top_affiliates as $a ) : ?>
-						<tr><td><?php echo esc_html( $a->affiliate_code ); ?></td><td><?php echo wp_kses_post( wc_price( (float) $a->total ) ); ?></td></tr>
+						<tr><td><?php echo WSAM_Affiliate::admin_label( $a ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped in admin_label(). ?></td><td><?php echo wp_kses_post( wc_price( (float) $a->total ) ); ?></td></tr>
 					<?php endforeach; ?>
 				<?php else : ?>
 					<tr><td colspan="2"><?php esc_html_e( 'No data yet.', 'woocommerce-smart-affiliate-manager' ); ?></td></tr>

@@ -34,9 +34,14 @@ if ( $delete ) {
 	// Remove any options we created.
 	delete_option( 'wsam_db_version' );
 	delete_option( 'wsam_flushed_rewrites' );
+	delete_option( 'wsam_credit_endpoint_version' );
 
 	// Remove the custom role.
 	if ( function_exists( 'remove_role' ) ) {
 		remove_role( 'wsam_affiliate' );
 	}
+
+	// Remove Share & Earn enrolment flags and store-credit preferences.
+	$wpdb->delete( $wpdb->usermeta, array( 'meta_key' => 'wsam_share_earn_member' ) ); // phpcs:ignore WordPress.DB.SlowDBQuery,WordPress.DB.DirectDatabaseQuery
+	$wpdb->delete( $wpdb->usermeta, array( 'meta_key' => 'wsam_credit_opt_out' ) ); // phpcs:ignore WordPress.DB.SlowDBQuery,WordPress.DB.DirectDatabaseQuery
 }

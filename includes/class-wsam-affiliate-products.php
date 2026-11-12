@@ -202,7 +202,7 @@ class WSAM_Affiliate_Products {
 		}
 
 		$tracking = WSAM_Plugin::instance()->module( 'tracking' );
-		$affiliate = $tracking ? $tracking->current_affiliate() : null;
+		$affiliate = $tracking ? $tracking->discount_affiliate() : null;
 		if ( ! $affiliate ) {
 			return;
 		}
@@ -371,46 +371,6 @@ class WSAM_Affiliate_Products {
 				</label>
 			</form>
 
-			<h2><?php esc_html_e( 'All affiliates', 'woocommerce-smart-affiliate-manager' ); ?></h2>
-			<table class="widefat striped" style="max-width:1000px">
-				<thead><tr>
-					<th style="width:220px"><?php esc_html_e( 'Affiliate', 'woocommerce-smart-affiliate-manager' ); ?></th>
-					<th><?php esc_html_e( 'Assigned products / categories (customer discount)', 'woocommerce-smart-affiliate-manager' ); ?></th>
-					<th style="width:90px"></th>
-				</tr></thead>
-				<tbody>
-					<?php if ( empty( $affiliates ) ) : ?>
-						<tr><td colspan="3"><?php esc_html_e( 'No affiliates found.', 'woocommerce-smart-affiliate-manager' ); ?></td></tr>
-					<?php else : ?>
-						<?php foreach ( $affiliates as $a ) : ?>
-							<?php $rows = $this->display_rows( $a->id ); ?>
-							<tr>
-								<td>
-									<strong><?php echo esc_html( $this->affiliate_email( $a ) ); ?></strong>
-									<?php $a_name = $this->affiliate_name( $a ); ?>
-									<?php if ( $a_name ) : ?><br><span class="description"><?php echo esc_html( $a_name ); ?></span><?php endif; ?>
-									<br><span class="description"><?php echo esc_html( __( 'Code:', 'woocommerce-smart-affiliate-manager' ) . ' ' . $a->affiliate_code . ' · ' . ucfirst( $a->status ) ); ?></span>
-								</td>
-								<td>
-									<?php if ( empty( $rows ) ) : ?>
-										<span class="description"><?php esc_html_e( 'Store-wide links only (no products assigned)', 'woocommerce-smart-affiliate-manager' ); ?></span>
-									<?php else : ?>
-										<ul style="margin:0;list-style:disc;padding-left:18px;">
-											<?php foreach ( $rows as $r ) : ?>
-												<li><?php echo esc_html( $r['type'] . ': ' . $r['label'] . ' — ' . $r['discount'] ); ?></li>
-											<?php endforeach; ?>
-										</ul>
-									<?php endif; ?>
-								</td>
-								<td>
-									<a class="button" href="<?php echo esc_url( add_query_arg( array( 'page' => self::MENU_SLUG, 'aff' => (int) $a->id ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Manage', 'woocommerce-smart-affiliate-manager' ); ?></a>
-								</td>
-							</tr>
-						<?php endforeach; ?>
-					<?php endif; ?>
-				</tbody>
-			</table>
-
 			<?php if ( $selected ) : ?>
 				<?php
 				$assignments = $this->get_for_affiliate( $selected );
@@ -423,6 +383,18 @@ class WSAM_Affiliate_Products {
 				<?php endif; ?>
 				<?php if ( isset( $_GET['deleted'] ) ) : // phpcs:ignore WordPress.Security.NonceVerification.Recommended ?>
 					<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Assignment removed.', 'woocommerce-smart-affiliate-manager' ); ?></p></div>
+				<?php endif; ?>
+
+				<?php $sel_aff = $affiliate_model->get( $selected ); ?>
+				<p><a href="<?php echo esc_url( add_query_arg( array( 'page' => self::MENU_SLUG ), admin_url( 'admin.php' ) ) ); ?>">&larr; <?php esc_html_e( 'Back to all affiliates', 'woocommerce-smart-affiliate-manager' ); ?></a></p>
+				<?php if ( $sel_aff ) : ?>
+					<div style="background:#fff;border:1px solid #c3c4c7;border-left:4px solid #2271b1;padding:10px 14px;max-width:1000px;margin:10px 0 0;">
+						<?php esc_html_e( 'Managing:', 'woocommerce-smart-affiliate-manager' ); ?>
+						<?php echo WSAM_Affiliate::admin_label( $sel_aff, $selected ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped in admin_label(). ?>
+						<br><span class="description"><?php echo esc_html( ucfirst( $sel_aff->status ) ); ?></span>
+					</div>
+				<?php else : ?>
+					<div class="notice notice-error"><p><?php esc_html_e( 'Affiliate not found.', 'woocommerce-smart-affiliate-manager' ); ?></p></div>
 				<?php endif; ?>
 
 				<h2><?php esc_html_e( 'Current assignments', 'woocommerce-smart-affiliate-manager' ); ?></h2>
@@ -526,6 +498,47 @@ class WSAM_Affiliate_Products {
 					t.addEventListener('change', sync); sync();
 				})();
 				</script>
+			<?php else : ?>
+			<h2><?php esc_html_e( 'All affiliates', 'woocommerce-smart-affiliate-manager' ); ?></h2>
+			<table class="widefat striped" style="max-width:1000px">
+				<thead><tr>
+					<th style="width:220px"><?php esc_html_e( 'Affiliate', 'woocommerce-smart-affiliate-manager' ); ?></th>
+					<th><?php esc_html_e( 'Assigned products / categories (customer discount)', 'woocommerce-smart-affiliate-manager' ); ?></th>
+					<th style="width:90px"></th>
+				</tr></thead>
+				<tbody>
+					<?php if ( empty( $affiliates ) ) : ?>
+						<tr><td colspan="3"><?php esc_html_e( 'No affiliates found.', 'woocommerce-smart-affiliate-manager' ); ?></td></tr>
+					<?php else : ?>
+						<?php foreach ( $affiliates as $a ) : ?>
+							<?php $rows = $this->display_rows( $a->id ); ?>
+							<tr>
+								<td>
+									<strong><?php echo esc_html( $this->affiliate_email( $a ) ); ?></strong>
+									<?php $a_name = $this->affiliate_name( $a ); ?>
+									<?php if ( $a_name ) : ?><br><span class="description"><?php echo esc_html( $a_name ); ?></span><?php endif; ?>
+									<br><span class="description"><?php echo esc_html( __( 'Code:', 'woocommerce-smart-affiliate-manager' ) . ' ' . $a->affiliate_code . ' · ' . ucfirst( $a->status ) ); ?></span>
+								</td>
+								<td>
+									<?php if ( empty( $rows ) ) : ?>
+										<span class="description"><?php esc_html_e( 'Store-wide links only (no products assigned)', 'woocommerce-smart-affiliate-manager' ); ?></span>
+									<?php else : ?>
+										<ul style="margin:0;list-style:disc;padding-left:18px;">
+											<?php foreach ( $rows as $r ) : ?>
+												<li><?php echo esc_html( $r['type'] . ': ' . $r['label'] . ' — ' . $r['discount'] ); ?></li>
+											<?php endforeach; ?>
+										</ul>
+									<?php endif; ?>
+								</td>
+								<td>
+									<a class="button" href="<?php echo esc_url( add_query_arg( array( 'page' => self::MENU_SLUG, 'aff' => (int) $a->id ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Manage', 'woocommerce-smart-affiliate-manager' ); ?></a>
+								</td>
+							</tr>
+						<?php endforeach; ?>
+					<?php endif; ?>
+				</tbody>
+			</table>
+
 			<?php endif; ?>
 		</div>
 		<?php

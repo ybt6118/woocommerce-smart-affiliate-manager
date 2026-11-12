@@ -36,6 +36,89 @@ class WSAM_CSV {
 	}
 
 	/**
+	 * Name and email for an affiliate, cached per request.
+	 *
+	 * @param int $affiliate_id Affiliate ID.
+	 * @return array { 0: name, 1: email }
+	 */
+	private static function affiliate_contact( $affiliate_id ) {
+		static $cache = array();
+		$affiliate_id = (int) $affiliate_id;
+		if ( isset( $cache[ $affiliate_id ] ) ) {
+			return $cache[ $affiliate_id ];
+		}
+		$name      = '';
+		$email     = '';
+		$affiliate = $affiliate_id ? ( new WSAM_Affiliate() )->get( $affiliate_id ) : null;
+		if ( $affiliate ) {
+			$user = ! empty( $affiliate->user_id ) ? get_userdata( (int) $affiliate->user_id ) : false;
+			if ( $user ) {
+				$full  = trim( $user->first_name . ' ' . $user->last_name );
+				$name  = '' !== $full ? $full : $user->display_name;
+				$email = $user->user_email;
+			}
+			if ( '' === $email ) {
+				$email = (string) $affiliate->payment_email;
+			}
+			if ( '' === $name ) {
+				$name = (string) $affiliate->affiliate_code;
+			}
+		}
+		$cache[ $affiliate_id ] = array( $name, $email );
+		return $cache[ $affiliate_id ];
+	}
+
+	/**
+	 * Customer name and billing phone for a WooCommerce order, cached per request.
+	 *
+	 * @since 1.8.7
+	 * @param int $order_id Order ID.
+	 * @return array { 0: customer name, 1: billing phone }
+	 */
+	private static function order_customer( $order_id ) {
+		static $cache = array();
+		$order_id = (int) $order_id;
+		if ( isset( $cache[ $order_id ] ) ) {
+			return $cache[ $order_id ];
+		}
+		list( $name, $phone ) = WSAM_Reports::order_customer( $order_id );
+		$cache[ $order_id ] = array( self::safe_cell( $name ), self::safe_cell( $phone ) );
+		return $cache[ $order_id ];
+	}
+
+	/**
+	 * Format an amount with exactly 2 decimal places (no thousands separator,
+	 * so spreadsheets still read it as a number).
+	 *
+	 * @since 1.8.7
+	 * @param mixed $amount Amount.
+	 * @return string
+	 */
+	private static function money( $amount ) {
+		return number_format( (float) $amount, 2, '.', '' );
+	}
+
+	/**
+	 * Stop customer-typed text being run as a spreadsheet formula
+	 * (e.g. a name beginning with "="). Phone numbers starting with "+"
+	 * followed by digits are left untouched.
+	 *
+	 * @since 1.8.7
+	 * @param string $value Cell value.
+	 * @return string
+	 */
+	private static function safe_cell( $value ) {
+		$value = (string) $value;
+		if ( '' === $value || preg_match( '/^\+?[0-9][0-9 ()\-]*$/', $value ) ) {
+			return $value;
+		}
+		if ( in_array( $value[0], array( '=', '+', '-', '@', "\t", "\r" ), true ) ) {
+			return "'" . $value;
+		}
+		return $value;
+	}
+
+	/**
 	 * Build and stream a CSV for a given dataset type.
 	 *
 	 * @param string $type Dataset (affiliates|referrals|links|clicks|payouts).
@@ -57,6 +140,9 @@ class WSAM_CSV {
 				break;
 			case 'payouts':
 				self::export_payouts( $args );
+				break;
+			case 'payouts_xlsx':
+				self::export_payouts_xlsx( $args );
 				break;
 		}
 	}
@@ -81,10 +167,10 @@ class WSAM_CSV {
 	 */
 	private static function export_referrals( $args ) {
 		$rows      = ( new WSAM_Referral() )->query( array_merge( array( 'per_page' => 100000 ), $args ) );
-		$headers   = array( 'ID', 'Affiliate ID', 'Order ID', 'Source', 'Commission', 'Order Total', 'Status', 'Created' );
+		$headers   = array( 'ID', 'Affiliate Name', 'Affiliate Email', 'Order ID', 'Customer Name', 'Billing Phone', 'Source', 'Commission', 'Order Total', 'Status', 'Created' );
 		$data_rows = array();
 		foreach ( $rows as $r ) {
-			$data_rows[] = array( $r->id, $r->affiliate_id, $r->order_id, $r->referral_source, $r->commission_amount, $r->order_total, $r->status, $r->created_at );
+			$data_rows[] = array( $r->id, ...self::affiliate_contact( $r->affiliate_id ), $r->order_id, ...self::order_customer( $r->order_id ), $r->referral_source, self::money( $r->commission_amount ), self::money( $r->order_total ), $r->status, $r->created_at );
 		}
 		self::output( 'wsam-referrals-' . gmdate( 'Ymd' ) . '.csv', $headers, $data_rows );
 	}
@@ -96,10 +182,10 @@ class WSAM_CSV {
 	 */
 	private static function export_links( $args ) {
 		$rows      = ( new WSAM_Link_Manager() )->query( array_merge( array( 'per_page' => 100000 ), $args ) );
-		$headers   = array( 'ID', 'Affiliate ID', 'Type', 'Slug', 'Product ID', 'Category ID', 'Discount Type', 'Discount', 'Clicks', 'Conversions', 'Status' );
+		$headers   = array( 'ID', 'Affiliate Name', 'Affiliate Email', 'Type', 'Slug', 'Product ID', 'Category ID', 'Discount Type', 'Discount', 'Clicks', 'Conversions', 'Status' );
 		$data_rows = array();
 		foreach ( $rows as $r ) {
-			$data_rows[] = array( $r->id, $r->affiliate_id, $r->link_type, $r->link_slug, $r->product_id, $r->category_id, $r->discount_type, $r->discount_amount, $r->clicks_count, $r->conversions_count, $r->status );
+			$data_rows[] = array( $r->id, ...self::affiliate_contact( $r->affiliate_id ), $r->link_type, $r->link_slug, $r->product_id, $r->category_id, $r->discount_type, $r->discount_amount, $r->clicks_count, $r->conversions_count, $r->status );
 		}
 		self::output( 'wsam-links-' . gmdate( 'Ymd' ) . '.csv', $headers, $data_rows );
 	}
@@ -113,10 +199,10 @@ class WSAM_CSV {
 		global $wpdb;
 		$table     = WSAM_Database::clicks();
 		$rows      = $wpdb->get_results( "SELECT * FROM {$table} ORDER BY created_at DESC LIMIT 100000" ); // phpcs:ignore WordPress.DB.PreparedSQL
-		$headers   = array( 'ID', 'Affiliate ID', 'Link ID', 'Referrer', 'Landing URL', 'Product ID', 'Category ID', 'Created' );
+		$headers   = array( 'ID', 'Affiliate Name', 'Affiliate Email', 'Link ID', 'Referrer', 'Landing URL', 'Product ID', 'Category ID', 'Created' );
 		$data_rows = array();
 		foreach ( $rows as $r ) {
-			$data_rows[] = array( $r->id, $r->affiliate_id, $r->link_id, $r->referrer, $r->landing_url, $r->product_id, $r->category_id, $r->created_at );
+			$data_rows[] = array( $r->id, ...self::affiliate_contact( $r->affiliate_id ), $r->link_id, $r->referrer, $r->landing_url, $r->product_id, $r->category_id, $r->created_at );
 		}
 		self::output( 'wsam-clicks-' . gmdate( 'Ymd' ) . '.csv', $headers, $data_rows );
 	}
@@ -127,12 +213,51 @@ class WSAM_CSV {
 	 * @param array $args Query args.
 	 */
 	private static function export_payouts( $args ) {
-		$rows      = ( new WSAM_Payout() )->query( array_merge( array( 'per_page' => 100000 ), $args ) );
-		$headers   = array( 'ID', 'Affiliate ID', 'Amount', 'Method', 'Status', 'Reference', 'Created', 'Paid At' );
-		$data_rows = array();
-		foreach ( $rows as $r ) {
-			$data_rows[] = array( $r->id, $r->affiliate_id, $r->payout_amount, $r->payout_method, $r->payout_status, $r->payout_reference, $r->created_at, $r->paid_at );
-		}
+		list( $headers, $data_rows ) = self::payout_table( $args );
 		self::output( 'wsam-payouts-' . gmdate( 'Ymd' ) . '.csv', $headers, $data_rows );
+	}
+
+	/**
+	 * Export payouts as an Excel (.xlsx) file.
+	 *
+	 * @since 1.8.7
+	 * @param array $args Query args (affiliate_id, status, date_from, date_to, ids).
+	 */
+	public static function export_payouts_xlsx( $args ) {
+		list( $headers, $data_rows ) = self::payout_table( $args, false );
+		WSAM_XLSX::output( 'wsam-payouts-' . gmdate( 'Ymd' ) . '.xlsx', $headers, $data_rows, array( 7 ), 'Payouts' );
+	}
+
+	/**
+	 * Headers and rows for the payouts export.
+	 *
+	 * @since 1.8.7
+	 * @param array $args     Query args.
+	 * @param bool  $for_csv  Format amounts as text (CSV) rather than numbers (Excel).
+	 * @return array { 0: headers, 1: rows }
+	 */
+	private static function payout_table( $args, $for_csv = true ) {
+		$rows      = ( new WSAM_Payout() )->query( array_merge( array( 'per_page' => 100000 ), $args ) );
+		$headers   = array( 'ID', 'Affiliate Name', 'Affiliate Email', 'Affiliate Code', 'Bank Name', 'Bank Account Name', 'Bank Account Number', 'Amount', 'Method', 'Status', 'Reference', 'Created', 'Paid At' );
+		$data_rows = array();
+		$model     = new WSAM_Affiliate();
+		foreach ( $rows as $r ) {
+			$a           = $model->get( $r->affiliate_id );
+			$data_rows[] = array(
+				(int) $r->id,
+				...self::affiliate_contact( $r->affiliate_id ),
+				$a ? $a->affiliate_code : '',
+				$a ? $a->bank_name : '',
+				$a ? $a->bank_account_name : '',
+				$a ? $a->bank_account_number : '',
+				$for_csv ? self::money( $r->payout_amount ) : round( (float) $r->payout_amount, 2 ),
+				ucwords( str_replace( '_', ' ', (string) $r->payout_method ) ),
+				ucfirst( (string) $r->payout_status ),
+				(string) $r->payout_reference,
+				$r->created_at,
+				(string) $r->paid_at,
+			);
+		}
+		return array( $headers, $data_rows );
 	}
 }

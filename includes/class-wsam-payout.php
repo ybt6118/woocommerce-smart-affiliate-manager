@@ -30,6 +30,15 @@ class WSAM_Payout {
 	 * @return int|false
 	 */
 	public function create( array $data ) {
+		// Hard gate: an affiliate paid in store credit can never have a cash
+		// payout batch created for them, however the batch was requested.
+		if ( ! empty( $data['affiliate_id'] ) ) {
+			$method = isset( $data['payout_method'] ) ? $data['payout_method'] : '';
+			if ( ! apply_filters( 'wsam_affiliate_payout_eligible', true, absint( $data['affiliate_id'] ), $method ) ) {
+				return false;
+			}
+		}
+
 		global $wpdb;
 		$table = WSAM_Database::payouts();
 		$now   = current_time( 'mysql' );
@@ -284,23 +293,11 @@ class WSAM_Payout {
 		$args = wp_parse_args(
 			$args,
 			array(
-				'affiliate_id' => 0,
-				'status'       => '',
-				'per_page'     => 20,
-				'page'         => 1,
+				'per_page' => 20,
+				'page'     => 1,
 			)
 		);
-
-		$where  = 'WHERE 1=1';
-		$params = array();
-		if ( $args['affiliate_id'] ) {
-			$where   .= ' AND affiliate_id = %d';
-			$params[] = absint( $args['affiliate_id'] );
-		}
-		if ( $args['status'] && in_array( $args['status'], self::statuses(), true ) ) {
-			$where   .= ' AND payout_status = %s';
-			$params[] = $args['status'];
-		}
+		list( $where, $params ) = $this->build_where( $args );
 
 		$per_page = max( 1, absint( $args['per_page'] ) );
 		$offset   = ( max( 1, absint( $args['page'] ) ) - 1 ) * $per_page;
@@ -313,6 +310,69 @@ class WSAM_Payout {
 	}
 
 	/**
+	 * Count payouts matching the same filters as query().
+	 *
+	 * @since 1.8.7
+	 * @param array $args Filters.
+	 * @return int
+	 */
+	public function count_filtered( array $args = array() ) {
+		global $wpdb;
+		$table                  = WSAM_Database::payouts();
+		list( $where, $params ) = $this->build_where( $args );
+		$sql                    = "SELECT COUNT(*) FROM {$table} {$where}";
+		if ( $params ) {
+			$sql = $wpdb->prepare( $sql, $params ); // phpcs:ignore WordPress.DB.PreparedSQL
+		}
+		return (int) $wpdb->get_var( $sql ); // phpcs:ignore WordPress.DB.PreparedSQL
+	}
+
+	/**
+	 * WHERE clause for payout filters: affiliate_id, status, date_from,
+	 * date_to (Y-m-d, on the created date) and ids (array of payout IDs).
+	 *
+	 * @since 1.8.7
+	 * @param array $args Filters.
+	 * @return array { 0: where SQL, 1: params }
+	 */
+	private function build_where( array $args ) {
+		$args   = wp_parse_args(
+			$args,
+			array(
+				'affiliate_id' => 0,
+				'status'       => '',
+				'date_from'    => '',
+				'date_to'      => '',
+				'ids'          => array(),
+			)
+		);
+		$where  = 'WHERE 1=1';
+		$params = array();
+		if ( $args['affiliate_id'] ) {
+			$where   .= ' AND affiliate_id = %d';
+			$params[] = absint( $args['affiliate_id'] );
+		}
+		if ( $args['status'] && in_array( $args['status'], self::statuses(), true ) ) {
+			$where   .= ' AND payout_status = %s';
+			$params[] = $args['status'];
+		}
+		if ( $args['date_from'] && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $args['date_from'] ) ) {
+			$where   .= ' AND created_at >= %s';
+			$params[] = $args['date_from'] . ' 00:00:00';
+		}
+		if ( $args['date_to'] && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $args['date_to'] ) ) {
+			$where   .= ' AND created_at <= %s';
+			$params[] = $args['date_to'] . ' 23:59:59';
+		}
+		$ids = array_filter( array_map( 'absint', (array) $args['ids'] ) );
+		if ( $ids ) {
+			$where .= ' AND id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ')';
+			$params = array_merge( $params, $ids );
+		}
+		return array( $where, $params );
+	}
+
+	/**
 	 * Generate a payout batch for an affiliate from approved (unpaid) referrals.
 	 *
 	 * @param int    $affiliate_id Affiliate id.
@@ -322,6 +382,19 @@ class WSAM_Payout {
 	public function generate_batch( $affiliate_id, $method = 'bank_transfer' ) {
 		global $wpdb;
 		$ref_table = WSAM_Database::referrals();
+
+		/**
+		 * Whether this affiliate may be paid in a cash payout batch at all.
+		 * Store-credit programmes (e.g. Share & Earn customer sharers) return
+		 * false here so their commission is never also paid out as money.
+		 *
+		 * @param bool   $eligible     Whether a batch may be generated.
+		 * @param int    $affiliate_id Affiliate id.
+		 * @param string $method       Requested payout method.
+		 */
+		if ( ! apply_filters( 'wsam_affiliate_payout_eligible', true, absint( $affiliate_id ), $method ) ) {
+			return false;
+		}
 
 		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id, commission_amount FROM {$ref_table} WHERE affiliate_id = %d AND status = 'approved'", absint( $affiliate_id ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL
 		if ( ! $rows ) {

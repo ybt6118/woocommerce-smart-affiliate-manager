@@ -379,7 +379,7 @@ class WSAM_Discount_Rules {
 		}
 
 		$tracking = WSAM_Plugin::instance()->module( 'tracking' );
-		if ( ! $tracking || ! $tracking->current_affiliate() ) {
+		if ( ! $tracking || ! $tracking->discount_affiliate() ) {
 			return;
 		}
 

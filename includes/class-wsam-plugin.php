@@ -87,11 +87,22 @@ final class WSAM_Plugin {
 		$this->modules['groups'] = new WSAM_Affiliate_Groups();
 		$this->modules['groups']->init();
 
+		$this->modules['tier_gift'] = new WSAM_Tier_Gift();
+		$this->modules['tier_gift']->init();
+
 		$this->modules['store_credit'] = new WSAM_Store_Credit();
 		$this->modules['store_credit']->init();
 
 		$this->modules['affiliate_products'] = new WSAM_Affiliate_Products();
 		$this->modules['affiliate_products']->init();
+
+		// Share & Earn: customers share product links and earn commission.
+		$this->modules['share_earn'] = new WSAM_Share_Earn();
+		$this->modules['share_earn']->init();
+
+		// Store-credit ledger: rewards sharers in credit and handles redemption.
+		$this->modules['credit'] = new WSAM_Credit();
+		$this->modules['credit']->init();
 
 		// Register REST API routes.
 		$this->modules['rest'] = new WSAM_REST_API();

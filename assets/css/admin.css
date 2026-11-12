@@ -13,3 +13,9 @@
 @media (max-width: 782px) {
 	.wsam-columns { grid-template-columns: 1fr; }
 }
+
+/* 1.8.7 — Reports: customers per affiliate */
+.wsam-customers summary { cursor: pointer; color: #2271b1; }
+.wsam-customers-table { margin-top: 6px; border-collapse: collapse; }
+.wsam-customers-table td { padding: 2px 16px 2px 0; border: 0; font-size: 13px; vertical-align: top; }
+.wsam-customers-table .wsam-customers-orders { color: #646970; white-space: nowrap; }

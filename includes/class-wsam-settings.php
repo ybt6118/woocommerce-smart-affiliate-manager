@@ -43,8 +43,8 @@ class WSAM_Settings {
 			// Links.
 			'allow_product_links'      => 1,
 			'allow_category_links'     => 1,
-			'allow_custom_slugs'       => 0, // Per-link custom slugs.
-			'allow_affiliate_custom_slug' => 0, // Affiliate may personalize their own referral slug.
+			'allow_custom_slugs'       => 1, // Per-link custom slugs (clean link names, e.g. yourstore.com/my-name).
+			'allow_affiliate_custom_slug' => 1, // Affiliate may personalize their own clean referral link (abc.com/name).
 			'max_links_per_affiliate'  => 0, // 0 = unlimited.
 			'require_link_approval'    => 0,
 			'include_child_categories' => 1,
@@ -66,6 +66,7 @@ class WSAM_Settings {
 			'commission_basis'         => 'after_discount', // before_discount|after_discount.
 			'commission_include_tax'   => 0,
 			'commission_include_shipping' => 0,
+			'upline_commission_rate'   => 0, // % of order amount paid to the downline's direct upline. 0 = off.
 
 			// Payout.
 			'minimum_payout'           => 50,
@@ -79,6 +80,15 @@ class WSAM_Settings {
 			'auto_coupon_prefix'          => '',
 			'auto_coupon_individual_use'  => 0,
 			'auto_coupon_exclude_sale'    => 0,
+			// Expiry & usage restrictions for affiliate coupons (since 1.8.9).
+			'auto_coupon_expiry_mode'     => 'none', // none|days|date.
+			'auto_coupon_expiry_days'     => 30,
+			'auto_coupon_expiry_date'     => '', // Y-m-d.
+			'auto_coupon_min_spend'       => 0, // 0 = no minimum.
+			'auto_coupon_usage_limit'     => 0, // 0 = unlimited.
+			'auto_coupon_usage_limit_per_user' => 0, // 0 = unlimited.
+			// Store-credit payout coupons (SC-...). 0 = never expire.
+			'store_credit_coupon_expiry_days' => 0,
 
 			// Lifetime & recurring commissions.
 			'lifetime_commissions_enabled'  => 0,
@@ -91,6 +101,14 @@ class WSAM_Settings {
 			'emails_admin_enabled'     => 1,
 			'emails_affiliate_enabled' => 1,
 			'admin_email_recipient'    => '',
+			// Sender for every plugin email. Blank = WooCommerce's "From"
+			// settings, then the store name (never "WordPress").
+			'emails_from_name'         => '',
+			'emails_from_address'      => '',
+			// Small print at the bottom of each email.
+			'emails_footer_text'       => '',
+			// Per-notification overrides live under email_tpl_{id}_enabled /
+			// _subject / _body; see WSAM_Email::templates().
 
 			// Privacy.
 			'hash_ip'                  => 1,
@@ -99,6 +117,65 @@ class WSAM_Settings {
 
 			// Fraud.
 			'allow_self_referral'      => 0,
+			// Since 1.8.6: may an affiliate get the customer discount on their
+			// own link / coupon? On by default = same behaviour as before.
+			'allow_self_discount'      => 1,
+
+			/*
+			 * Share & Earn (customer referrals).
+			 *
+			 * Lets any logged-in store customer share a product link by
+			 * WhatsApp / email / copy and earn commission when someone buys
+			 * through it. Sharers are auto-enrolled as affiliates inside a
+			 * dedicated group so their rate stays separate from real affiliates.
+			 */
+			'share_earn_enabled'            => 1,
+			'share_earn_show_on_product'    => 1,
+			'share_earn_channels'           => array( 'whatsapp', 'email', 'copy' ),
+			'share_earn_commission_type'    => 'percentage',
+			'share_earn_commission_rate'    => 5,
+			'share_earn_group_name'         => 'Customer Sharers',
+			'share_earn_group_id'           => 0,
+			'share_earn_heading'            => '',
+			'share_earn_intro'              => '',
+			'share_earn_terms_url'          => '',
+			'share_earn_message_template'   => '',
+			'share_earn_email_subject'      => '',
+			'share_earn_email_intro'        => '',
+			'share_earn_max_emails_per_day' => 20,
+			'share_earn_max_recipients'     => 5,
+
+			/*
+			 * How sharers are rewarded. 'store_credit' (default) keeps them out
+			 * of cash payouts entirely and credits a spendable balance instead;
+			 * 'cash' falls back to the normal affiliate commission/payout flow.
+			 */
+			'share_earn_reward'        => 'store_credit',
+			/*
+			 * Pay the sharer only when their link brings in a first-time
+			 * customer. A repeat purchase by someone who has bought here before
+			 * earns nothing.
+			 *
+			 * Off by default since 1.7.2: in 1.7.0 it was on by default, which
+			 * silently switched it on for every store upgrading from 1.6.x and
+			 * left sharers wondering where their credit went. Stores that want
+			 * it tick the box under Settings > Share & Earn.
+			 */
+			'share_earn_new_customers_only' => 0,
+			'credit_allow_redemption'  => 1,
+			// Apply a customer's balance automatically at the cart. Required
+			// for the block cart/checkout, which has no place for our button.
+			'credit_auto_apply'        => 1,
+			'credit_expiry_days'       => 365,
+			/*
+			 * Days a reward is held before it can be spent. 0 (the default)
+			 * makes it spendable the moment the referred order completes.
+			 * Raising it gives you a window in which a refund can still claw
+			 * the reward back before the customer has a chance to spend it.
+			 */
+			'credit_hold_days'         => 0,
+			'credit_label'             => '',
+			'credit_hide_bank_fields'  => 1,
 		);
 	}
 

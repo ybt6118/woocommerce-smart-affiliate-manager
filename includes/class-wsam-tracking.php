@@ -47,7 +47,9 @@ class WSAM_Tracking {
 			return;
 		}
 
-		// Capture referral parameters early, before output.
+		// Resolve the clean text referral link (abc.com/name) first, then the
+		// legacy ?ref= query parameter. Everything downstream is unchanged.
+		add_action( 'template_redirect', array( $this, 'capture_pretty_referral' ), 1 );
 		add_action( 'template_redirect', array( $this, 'capture_referral' ), 5 );
 		add_action( 'wp_loaded', array( $this, 'maybe_store_link_in_session' ), 20 );
 
@@ -56,6 +58,12 @@ class WSAM_Tracking {
 		add_filter( 'woocommerce_cart_item_price', array( $this, 'discounted_item_price_html' ), 10, 3 );
 		add_filter( 'woocommerce_cart_item_subtotal', array( $this, 'discounted_item_subtotal_html' ), 10, 3 );
 		add_filter( 'woocommerce_get_item_data', array( $this, 'cart_item_discount_label' ), 10, 2 );
+
+		// Since 1.8.6: optionally stop affiliates getting the customer discount
+		// on their own link / coupon (setting: allow_self_discount).
+		add_filter( 'woocommerce_coupon_is_valid', array( $this, 'block_own_coupon' ), 20, 3 );
+		add_action( 'woocommerce_after_checkout_validation', array( $this, 'guard_own_discount_at_checkout' ), 20, 2 );
+		add_action( 'woocommerce_store_api_checkout_update_order_from_request', array( $this, 'guard_own_discount_store_api' ), 20, 2 );
 
 		// Persist discount + affiliate metadata onto order line items and order.
 		add_action( 'woocommerce_checkout_create_order_line_item', array( $this, 'save_line_item_meta' ), 10, 4 );
@@ -69,12 +77,115 @@ class WSAM_Tracking {
 		add_action( 'woocommerce_order_status_processing', array( $this, 'on_order_completed' ), 10, 1 );
 		add_action( 'woocommerce_order_status_refunded', array( $this, 'on_order_rejected' ), 10, 1 );
 		add_action( 'woocommerce_order_status_cancelled', array( $this, 'on_order_rejected' ), 10, 1 );
-		add_action( 'woocommerce_order_status_failed', array( $this, 'on_order_rejected' ), 10, 1 );
+		/*
+		 * 'failed' is deliberately NOT treated as a rejection: a declined card is
+		 * routinely retried, and rejecting here would permanently void the
+		 * commission on a sale that then goes through. The referral simply stays
+		 * pending — it is not payable in that state — and is approved normally
+		 * if the order later reaches processing/completed.
+		 */
 	}
 
 	/* --------------------------------------------------------------------- *
 	 *  Referral capture + click tracking
 	 * --------------------------------------------------------------------- */
+
+	/**
+	 * Resolve a clean text referral link, e.g. abc.com/john.
+	 *
+	 * Runs only when WordPress found no real content for the request (a 404),
+	 * so an affiliate name never shadows a real page, post or product. When the
+	 * single path segment matches an approved affiliate's name (custom slug) or
+	 * code, we set the same attribution cookie the rest of the plugin already
+	 * reads, record the click, and redirect the visitor to the store home page.
+	 */
+	public function capture_pretty_referral() {
+		if ( is_admin() || is_feed() || is_robots() || is_trackback() ) {
+			return;
+		}
+		// Only act when nothing real owns this URL.
+		if ( ! is_404() ) {
+			return;
+		}
+
+		$slug = $this->requested_slug();
+		if ( '' === $slug ) {
+			return;
+		}
+
+		$affiliate_model = new WSAM_Affiliate();
+		$link_model      = new WSAM_Link_Manager();
+
+		// 1) Personal link: the segment is an affiliate's name (custom slug) or
+		//    code → store-wide attribution, forward to the store home page.
+		$affiliate = $affiliate_model->get_by_slug( $slug );
+		if ( ! $affiliate ) {
+			$affiliate = $affiliate_model->get_by_code( strtoupper( $slug ) );
+		}
+
+		// 2) Targeted link: the segment is a generated link slug (product /
+		//    category / store) → forward to that link's real destination.
+		$link = null;
+		if ( ! $affiliate ) {
+			$candidate = $link_model->get_by_slug( $slug );
+			if ( $candidate && 'active' === $candidate->status && ! $link_model->is_expired( $candidate ) ) {
+				$link      = $candidate;
+				$affiliate = $affiliate_model->get( $candidate->affiliate_id );
+			}
+		}
+
+		if ( ! $affiliate || 'approved' !== $affiliate->status ) {
+			return;
+		}
+
+		$duration = (int) $this->settings->get( 'cookie_duration_days', 30 );
+		$expiry   = time() + ( $duration * DAY_IN_SECONDS );
+
+		// Set the same attribution cookies the rest of the plugin already reads.
+		wc_setcookie( self::COOKIE_REF, $affiliate->affiliate_code, $expiry );
+		if ( $link ) {
+			wc_setcookie( self::COOKIE_LINK, $link->link_slug, $expiry );
+		}
+
+		$this->record_click( $affiliate, $link );
+
+		if ( $link ) {
+			$target = $link_model->build_target_url( $link );
+		} else {
+			/**
+			 * Filter where a clean personal referral link sends the visitor
+			 * (default: the store home page).
+			 *
+			 * @param string $target    Redirect target.
+			 * @param object $affiliate Affiliate row.
+			 */
+			$target = apply_filters( 'wsam_referral_landing_url', home_url( '/' ), $affiliate );
+		}
+
+		wp_safe_redirect( esc_url_raw( $target ), 302 );
+		exit;
+	}
+
+	/**
+	 * The first path segment of the current request (sanitized as a slug).
+	 *
+	 * Returns '' unless the request is a single top-level segment, so deeper
+	 * URLs (more likely to be genuine content paths) are left alone.
+	 *
+	 * @return string
+	 */
+	private function requested_slug() {
+		global $wp;
+		$request = isset( $wp->request ) ? trim( (string) $wp->request, '/' ) : '';
+		if ( '' === $request ) {
+			return '';
+		}
+		$parts = explode( '/', $request );
+		if ( count( $parts ) !== 1 ) {
+			return '';
+		}
+		return sanitize_title( $parts[0] );
+	}
 
 	/**
 	 * Read ?ref= (and optional ?wsam_link=) and set cookies + record a click.
@@ -227,6 +338,13 @@ class WSAM_Tracking {
 		$link       = $link_model->get_by_slug( $slug );
 		if ( ! $link || 'active' !== $link->status || $link_model->is_expired( $link ) || 'none' === $link->discount_type || (float) $link->discount_amount <= 0 ) {
 			return null;
+		}
+		// Since 1.8.6: no discount on the affiliate's own link unless allowed.
+		if ( ! $this->settings->is_enabled( 'allow_self_discount' ) ) {
+			$owner = ( new WSAM_Affiliate() )->get( $link->affiliate_id );
+			if ( $owner && $this->is_own_affiliate_visitor( $owner ) ) {
+				return null;
+			}
 		}
 		return $link;
 	}
@@ -506,6 +624,10 @@ class WSAM_Tracking {
 			if ( ! $item instanceof WC_Order_Item_Product ) {
 				continue;
 			}
+			// Free tier gifts never earn commission.
+			if ( $item->get_meta( WSAM_Tier_Gift::ORDER_META ) ) {
+				continue;
+			}
 			$product_id = $item->get_variation_id() ? $item->get_variation_id() : $item->get_product_id();
 			$match_id   = $item->get_product_id();
 
@@ -581,6 +703,16 @@ class WSAM_Tracking {
 			( new WSAM_Link_Manager() )->increment_conversions( $link->id );
 		}
 
+		// Upline bonus: the affiliate who introduced this one earns X% of the
+		// same commissionable amount (one level only).
+		if ( $total_base > 0 ) {
+			$upline_module = new WSAM_Upline();
+			$upline        = $upline_module->get_upline( $affiliate );
+			if ( $upline ) {
+				$upline_module->record_for_order( $order, $affiliate, $total_base, $status, $flagged, $this->is_self_referral( $upline, $order ) );
+			}
+		}
+
 		return (int) $referral_id;
 	}
 
@@ -617,6 +749,234 @@ class WSAM_Tracking {
 		}
 
 		return ( $affiliate && 'approved' === $affiliate->status ) ? $affiliate : null;
+	}
+
+	/**
+	 * Affiliate whose referral should give the current visitor customer
+	 * discounts (discount rules, tier discount, affiliate products, tier gift).
+	 *
+	 * Same as current_affiliate(), except it returns null when the visitor is
+	 * that affiliate and "Allow affiliates to get the discount on their own
+	 * link / coupon" is switched off. Commission attribution is unaffected.
+	 *
+	 * @since 1.8.6
+	 * @return object|null
+	 */
+	public function discount_affiliate() {
+		$affiliate = $this->current_affiliate();
+		if ( $affiliate && ! $this->settings->is_enabled( 'allow_self_discount' ) && $this->is_own_affiliate_visitor( $affiliate ) ) {
+			return null;
+		}
+		return $affiliate;
+	}
+
+	/**
+	 * Whether the current visitor is the given affiliate: same logged-in user,
+	 * or an email (account / checkout billing) that matches the affiliate's
+	 * account or payout email.
+	 *
+	 * @since 1.8.6
+	 * @param object $affiliate     Affiliate row.
+	 * @param string $billing_email Optional billing email from the checkout form.
+	 * @return bool
+	 */
+	public function is_own_affiliate_visitor( $affiliate, $billing_email = '' ) {
+		if ( ! $affiliate ) {
+			return false;
+		}
+		$user_id = get_current_user_id();
+		if ( $user_id && ! empty( $affiliate->user_id ) && (int) $affiliate->user_id === (int) $user_id ) {
+			return true;
+		}
+
+		$affiliate_emails = array();
+		if ( ! empty( $affiliate->payment_email ) ) {
+			$affiliate_emails[] = $this->normalize_email( $affiliate->payment_email );
+		}
+		if ( ! empty( $affiliate->user_id ) ) {
+			$owner = get_userdata( (int) $affiliate->user_id );
+			if ( $owner && $owner->user_email ) {
+				$affiliate_emails[] = $this->normalize_email( $owner->user_email );
+			}
+		}
+		$affiliate_emails = array_filter( $affiliate_emails );
+		if ( empty( $affiliate_emails ) ) {
+			return false;
+		}
+
+		$visitor_emails = array( $billing_email );
+		if ( $user_id ) {
+			$visitor = wp_get_current_user();
+			if ( $visitor && $visitor->user_email ) {
+				$visitor_emails[] = $visitor->user_email;
+			}
+		}
+		if ( function_exists( 'WC' ) && WC()->customer ) {
+			$visitor_emails[] = WC()->customer->get_billing_email();
+		}
+		foreach ( $visitor_emails as $email ) {
+			$email = $this->normalize_email( $email );
+			if ( $email && in_array( $email, $affiliate_emails, true ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Message shown when an affiliate's own discount is removed.
+	 *
+	 * @since 1.8.6
+	 * @return string
+	 */
+	public static function own_discount_message() {
+		return __( 'Affiliate discounts cannot be used on your own referral link or coupon. Your order total has been updated — please review it and place the order again.', 'woocommerce-smart-affiliate-manager' );
+	}
+
+	/**
+	 * Reject an affiliate's own coupon when self-discounts are not allowed.
+	 *
+	 * @since 1.8.6
+	 * @param bool      $valid     Whether WooCommerce considers it valid.
+	 * @param WC_Coupon $coupon    Coupon.
+	 * @param mixed     $discounts WC_Discounts (unused).
+	 * @return bool
+	 * @throws Exception When the coupon belongs to the visitor.
+	 */
+	public function block_own_coupon( $valid, $coupon, $discounts = null ) {
+		if ( ! $valid || ! $coupon instanceof WC_Coupon || $this->settings->is_enabled( 'allow_self_discount' ) ) {
+			return $valid;
+		}
+		if ( is_admin() && ! wp_doing_ajax() ) {
+			return $valid;
+		}
+		$affiliate = $this->own_coupon_affiliate( $coupon );
+		if ( $affiliate ) {
+			throw new Exception( esc_html__( 'You cannot use your own affiliate coupon.', 'woocommerce-smart-affiliate-manager' ), 100 );
+		}
+		return $valid;
+	}
+
+	/**
+	 * The affiliate a coupon belongs to, when the visitor is that affiliate.
+	 *
+	 * @since 1.8.6
+	 * @param WC_Coupon|string $coupon        Coupon or code.
+	 * @param string           $billing_email Optional billing email.
+	 * @return object|null
+	 */
+	private function own_coupon_affiliate( $coupon, $billing_email = '' ) {
+		if ( ! $coupon instanceof WC_Coupon ) {
+			$coupon = new WC_Coupon( $coupon );
+		}
+		if ( ! $coupon->get_id() ) {
+			return null;
+		}
+		$affiliate_id = (int) get_post_meta( $coupon->get_id(), WSAM_Coupon_Manager::COUPON_META, true );
+		if ( ! $affiliate_id ) {
+			return null;
+		}
+		$affiliate = ( new WSAM_Affiliate() )->get( $affiliate_id );
+		return ( $affiliate && $this->is_own_affiliate_visitor( $affiliate, $billing_email ) ) ? $affiliate : null;
+	}
+
+	/**
+	 * Whether the cart still carries an affiliate discount that belongs to the
+	 * visitor. Catches a guest who only types their own email at checkout,
+	 * after the discount was already shown in the cart.
+	 *
+	 * @since 1.8.6
+	 * @param string $billing_email Billing email from the checkout.
+	 * @return bool
+	 */
+	private function own_discount_in_cart( $billing_email ) {
+		if ( ! function_exists( 'WC' ) || ! WC()->cart ) {
+			return false;
+		}
+		$cart = WC()->cart;
+
+		// Affiliate coupons belonging to the buyer: remove them.
+		$found = false;
+		foreach ( $cart->get_applied_coupons() as $code ) {
+			if ( $this->own_coupon_affiliate( $code, $billing_email ) ) {
+				$cart->remove_coupon( $code );
+				$found = true;
+			}
+		}
+
+		// Link / rule / tier discounts or gift from the buyer's own referral.
+		$affiliate = $this->current_affiliate();
+		if ( $affiliate && $this->is_own_affiliate_visitor( $affiliate, $billing_email ) ) {
+			foreach ( $cart->get_cart() as $cart_item ) {
+				if ( empty( $cart_item['data'] ) || ! $cart_item['data'] instanceof WC_Product ) {
+					continue;
+				}
+				$fresh = wc_get_product( $cart_item['data']->get_id() );
+				if ( $fresh && (float) $cart_item['data']->get_price() < (float) $fresh->get_price() ) {
+					$found = true;
+					break;
+				}
+			}
+		}
+		return $found;
+	}
+
+	/**
+	 * Save the checkout billing email on the customer so the next cart
+	 * calculation drops the discount.
+	 *
+	 * @param string $billing_email Email.
+	 */
+	private function remember_billing_email( $billing_email ) {
+		if ( $billing_email && function_exists( 'WC' ) && WC()->customer ) {
+			WC()->customer->set_billing_email( $billing_email );
+			WC()->customer->save();
+		}
+		if ( function_exists( 'WC' ) && WC()->session ) {
+			WC()->session->set( 'refresh_totals', true );
+		}
+	}
+
+	/**
+	 * Classic checkout: stop the order if it carries the buyer's own affiliate
+	 * discount; the totals refresh without it.
+	 *
+	 * @since 1.8.6
+	 * @param array    $data   Posted checkout data.
+	 * @param WP_Error $errors Errors.
+	 */
+	public function guard_own_discount_at_checkout( $data, $errors ) {
+		if ( $this->settings->is_enabled( 'allow_self_discount' ) ) {
+			return;
+		}
+		$email = isset( $data['billing_email'] ) ? sanitize_email( $data['billing_email'] ) : '';
+		if ( ! $this->own_discount_in_cart( $email ) ) {
+			return;
+		}
+		$this->remember_billing_email( $email );
+		$errors->add( 'wsam_own_discount', self::own_discount_message() );
+	}
+
+	/**
+	 * Block (Store API) checkout: same guard as the classic checkout.
+	 *
+	 * @since 1.8.6
+	 * @param WC_Order $order   Draft order.
+	 * @param mixed    $request Request (unused).
+	 * @throws \Automattic\WooCommerce\StoreApi\Exceptions\RouteException When blocked.
+	 */
+	public function guard_own_discount_store_api( $order, $request = null ) {
+		if ( $this->settings->is_enabled( 'allow_self_discount' ) || ! $order instanceof WC_Order ) {
+			return;
+		}
+		$email = $order->get_billing_email();
+		if ( ! $this->own_discount_in_cart( $email ) ) {
+			return;
+		}
+		$this->remember_billing_email( $email );
+		if ( class_exists( '\Automattic\WooCommerce\StoreApi\Exceptions\RouteException' ) ) {
+			throw new \Automattic\WooCommerce\StoreApi\Exceptions\RouteException( 'wsam_own_discount', esc_html( self::own_discount_message() ), 400 );
+		}
 	}
 
 	/**
@@ -819,6 +1179,20 @@ class WSAM_Tracking {
 
 		foreach ( $referrals as $ref ) {
 			if ( 'paid' === $ref->status ) {
+				/**
+				 * Give another module the chance to own the clawback of an
+				 * already-settled referral. Store-credit rewards return true
+				 * here after reclaiming the unspent credit themselves, so the
+				 * manual-reconciliation note below is not logged for them.
+				 *
+				 * @param bool     $handled  Whether the reversal was handled.
+				 * @param object   $ref      Referral row.
+				 * @param WC_Order $order    Order (may be null).
+				 */
+				if ( apply_filters( 'wsam_paid_referral_reversal_handled', false, $ref, $order ) ) {
+					continue;
+				}
+
 				// Already paid out — we cannot silently claw this back. Flag it
 				// so the store owner can reconcile manually.
 				if ( $order ) {

@@ -174,6 +174,16 @@ class WSAM_Admin {
 				case 'delete':
 					$model->delete( $id );
 					break;
+				case 'resend_approval':
+					$result = WSAM_Email::resend_affiliate_approved( $id );
+					$extra  = array( 'wsam_resend' => $result );
+					// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- nonce checked above.
+					if ( isset( $_GET['return'] ) && 'edit' === sanitize_key( wp_unslash( $_GET['return'] ) ) ) {
+						$extra['action'] = 'edit';
+						$extra['id']     = $id;
+					}
+					$this->redirect_clean( 'wsam-affiliates', $extra );
+					break;
 			}
 			$this->redirect_clean( 'wsam-affiliates' );
 		}
@@ -232,6 +242,28 @@ class WSAM_Admin {
 			$bulk  = $this->current_bulk_action();
 			$ids   = array_map( 'absint', (array) wp_unslash( $_POST['affiliate_ids'] ) );
 			$model = new WSAM_Affiliate();
+			if ( 'resend_approval' === $bulk ) {
+				$counts = array( 'sent' => 0, 'failed' => 0, 'skipped' => 0 );
+				foreach ( $ids as $id ) {
+					$result = WSAM_Email::resend_affiliate_approved( $id );
+					if ( 'sent' === $result ) {
+						++$counts['sent'];
+					} elseif ( 'failed' === $result ) {
+						++$counts['failed'];
+					} else {
+						++$counts['skipped'];
+					}
+				}
+				$this->redirect_clean(
+					'wsam-affiliates',
+					array(
+						'wsam_resend'         => 'bulk',
+						'wsam_resend_sent'    => $counts['sent'],
+						'wsam_resend_failed'  => $counts['failed'],
+						'wsam_resend_skipped' => $counts['skipped'],
+					)
+				);
+			}
 			foreach ( $ids as $id ) {
 				switch ( $bulk ) {
 					case 'approve':
@@ -263,6 +295,27 @@ class WSAM_Admin {
 			}
 			$this->redirect_clean( 'wsam-referrals' );
 		}
+
+		// Payouts bulk (since 1.8.7).
+		if ( isset( $_POST['payout_ids'] ) && check_admin_referer( 'bulk-payouts' ) ) {
+			$bulk = $this->current_bulk_action();
+			$ids  = array_filter( array_map( 'absint', (array) wp_unslash( $_POST['payout_ids'] ) ) );
+			if ( $ids && 'export_xlsx' === $bulk ) {
+				WSAM_CSV::export_payouts_xlsx( array( 'ids' => $ids ) );
+			}
+			if ( $ids && 'mark_paid' === $bulk ) {
+				$model = new WSAM_Payout();
+				foreach ( $ids as $id ) {
+					$model->mark_paid( $id );
+				}
+			}
+			$back = wp_get_referer();
+			if ( $back ) {
+				wp_safe_redirect( $back );
+				exit;
+			}
+			$this->redirect_clean( 'wsam-payouts' );
+		}
 	}
 
 	/**
@@ -287,7 +340,8 @@ class WSAM_Admin {
 		// Save settings.
 		if ( isset( $_POST['wsam_save_settings'] ) && check_admin_referer( 'wsam_settings' ) ) {
 			$this->save_settings();
-			$this->redirect_clean( 'wsam-settings', array( 'updated' => 1 ) );
+			$tab = isset( $_POST['wsam_tab'] ) ? sanitize_key( wp_unslash( $_POST['wsam_tab'] ) ) : '';
+			$this->redirect_clean( 'wsam-settings', array_filter( array( 'updated' => 1, 'tab' => $tab ) ) );
 		}
 
 		// Manual add affiliate.
@@ -324,7 +378,70 @@ class WSAM_Admin {
 				}
 			}
 
-			$model->update( $id, $fields );
+			// Remember the current status so a change made here fires the same
+			// notification hooks (approval/rejection email, auto-coupon) as the
+			// Approve/Reject links on the Affiliates list.
+			$before     = $model->get( $id );
+			$old_status = $before ? (string) $before->status : '';
+			$new_status = $fields['status'];
+			if ( ! in_array( $new_status, WSAM_Affiliate::statuses(), true ) ) {
+				$new_status       = $old_status ? $old_status : 'pending';
+				$fields['status'] = $new_status;
+			}
+
+			$updated = $model->update( $id, $fields );
+
+			if ( $updated && $old_status !== $new_status ) {
+				/** This action is documented in includes/class-wsam-affiliate.php */
+				do_action( 'wsam_affiliate_status_changed', absint( $id ), $new_status );
+			}
+
+			// Contact details (stored as user meta on the affiliate's account).
+			$contact_row = $model->get( $id );
+			if ( $contact_row && ! empty( $contact_row->user_id ) ) {
+				$contact_uid = (int) $contact_row->user_id;
+				if ( isset( $_POST['wsam_website'] ) ) {
+					$website = esc_url_raw( trim( wp_unslash( $_POST['wsam_website'] ) ) );
+					'' === $website ? delete_user_meta( $contact_uid, WSAM_Affiliate::META_WEBSITE ) : update_user_meta( $contact_uid, WSAM_Affiliate::META_WEBSITE, $website );
+				}
+				if ( isset( $_POST['wsam_phone'] ) ) {
+					$phone = sanitize_text_field( wp_unslash( $_POST['wsam_phone'] ) );
+					'' === $phone ? delete_user_meta( $contact_uid, WSAM_Affiliate::META_PHONE ) : update_user_meta( $contact_uid, WSAM_Affiliate::META_PHONE, $phone );
+				}
+			}
+
+			// Upline (introducer).
+			if ( WSAM_Upline::is_available() && isset( $_POST['wsam_upline'] ) ) {
+				$upline_mod   = new WSAM_Upline();
+				$upline_input = sanitize_text_field( wp_unslash( $_POST['wsam_upline'] ) );
+				if ( '' === trim( $upline_input ) ) {
+					$upline_mod->set_upline( $id, 0 );
+				} else {
+					$upline_row = $upline_mod->resolve_input( $upline_input );
+					if ( $upline_row && (int) $upline_row->id !== $id ) {
+						$upline_mod->set_upline( $id, (int) $upline_row->id );
+					} else {
+						$upline_invalid = true;
+					}
+				}
+			}
+
+			// Share & Earn: pay this affiliate in store credit (or back to cash).
+			if ( isset( $_POST['wsam_share_credit_present'] ) ) {
+				$row = $model->get( $id );
+				if ( $row && ! empty( $row->user_id ) ) {
+					if ( ! empty( $_POST['wsam_share_credit'] ) ) {
+						update_user_meta( (int) $row->user_id, WSAM_Share_Earn::USER_META, 1 );
+					} else {
+						delete_user_meta( (int) $row->user_id, WSAM_Share_Earn::USER_META );
+					}
+				}
+			}
+
+			if ( ! empty( $upline_invalid ) ) {
+				$this->redirect_clean( 'wsam-affiliates', array( 'action' => 'edit', 'id' => $id, 'upline_invalid' => 1 ) );
+			}
+
 			$this->redirect_clean( 'wsam-affiliates', array( 'updated' => 1 ) );
 		}
 
@@ -361,7 +478,9 @@ class WSAM_Admin {
 			'discount_combine_coupons', 'discount_reduces_commission',
 			'commission_include_tax', 'commission_include_shipping',
 			'emails_admin_enabled', 'emails_affiliate_enabled',
-			'hash_ip', 'delete_data_on_uninstall', 'allow_self_referral',
+			'hash_ip', 'delete_data_on_uninstall', 'allow_self_referral', 'allow_self_discount',
+			'share_earn_enabled', 'share_earn_show_on_product', 'share_earn_new_customers_only',
+			'credit_allow_redemption', 'credit_auto_apply', 'credit_hide_bank_fields',
 		);
 		foreach ( $checkboxes as $key ) {
 			$this->settings->set( $key, isset( $raw[ $key ] ) ? 1 : 0 );
@@ -372,22 +491,80 @@ class WSAM_Admin {
 			'max_links_per_affiliate',
 			'max_discount_percentage', 'max_discount_fixed', 'discount_expiry_days',
 			'discount_max_usage', 'discount_min_price', 'minimum_payout', 'data_retention_days',
+			'share_earn_commission_rate', 'share_earn_max_emails_per_day', 'share_earn_max_recipients',
+			'credit_expiry_days', 'credit_hold_days',
 		);
+		if ( WSAM_Upline::is_available() ) {
+			$ints[] = 'upline_commission_rate';
+		}
 		foreach ( $ints as $key ) {
 			if ( isset( $raw[ $key ] ) ) {
 				$this->settings->set( $key, (float) $raw[ $key ] );
 			}
 		}
 
-		$strings = array( 'referral_param', 'attribution_rule', 'default_commission_type', 'commission_basis' );
+		$strings = array(
+			'referral_param', 'attribution_rule', 'default_commission_type', 'commission_basis',
+			'share_earn_commission_type', 'share_earn_group_name', 'share_earn_heading',
+			'credit_label',
+		);
 		foreach ( $strings as $key ) {
 			if ( isset( $raw[ $key ] ) ) {
 				$this->settings->set( $key, sanitize_text_field( $raw[ $key ] ) );
 			}
 		}
 
+		// Reward mode is a fixed choice — never trust an arbitrary value here,
+		// since anything unrecognised would silently mean "pay cash".
+		if ( isset( $raw['share_earn_reward'] ) ) {
+			$reward = ( 'cash' === sanitize_key( $raw['share_earn_reward'] ) ) ? 'cash' : 'store_credit';
+			$this->settings->set( 'share_earn_reward', $reward );
+		}
+
+		// Share & Earn: URL, free-text templates and the channel list.
+		if ( isset( $raw['share_earn_terms_url'] ) ) {
+			$this->settings->set( 'share_earn_terms_url', esc_url_raw( $raw['share_earn_terms_url'] ) );
+		}
+		foreach ( array( 'share_earn_intro', 'share_earn_message_template', 'share_earn_email_subject', 'share_earn_email_intro' ) as $key ) {
+			if ( isset( $raw[ $key ] ) ) {
+				$this->settings->set( $key, sanitize_textarea_field( $raw[ $key ] ) );
+			}
+		}
+		if ( isset( $raw['wsam_share_channels_present'] ) ) {
+			$allowed  = array( 'whatsapp', 'email', 'copy' );
+			$selected = isset( $raw['share_earn_channels'] ) ? array_map( 'sanitize_key', (array) $raw['share_earn_channels'] ) : array();
+			$this->settings->set( 'share_earn_channels', array_values( array_intersect( $allowed, $selected ) ) );
+		}
+
 		if ( isset( $raw['admin_email_recipient'] ) ) {
 			$this->settings->set( 'admin_email_recipient', sanitize_email( $raw['admin_email_recipient'] ) );
+		}
+
+		// Email sender + footer.
+		if ( isset( $raw['emails_from_name'] ) ) {
+			$this->settings->set( 'emails_from_name', sanitize_text_field( $raw['emails_from_name'] ) );
+		}
+		if ( isset( $raw['emails_from_address'] ) ) {
+			$this->settings->set( 'emails_from_address', sanitize_email( $raw['emails_from_address'] ) );
+		}
+		if ( isset( $raw['emails_footer_text'] ) ) {
+			$this->settings->set( 'emails_footer_text', sanitize_text_field( $raw['emails_footer_text'] ) );
+		}
+
+		// Per-notification templates. Only when the template section was on the
+		// submitted form, so a checkbox that simply was not rendered is never
+		// mistaken for "switched off".
+		if ( isset( $raw['wsam_email_templates_present'] ) ) {
+			foreach ( array_keys( WSAM_Email::templates() ) as $tpl_id ) {
+				$key = WSAM_Email::PREFIX . sanitize_key( $tpl_id );
+				$this->settings->set( $key . '_enabled', isset( $raw[ $key . '_enabled' ] ) ? 1 : 0 );
+				if ( isset( $raw[ $key . '_subject' ] ) ) {
+					$this->settings->set( $key . '_subject', sanitize_text_field( $raw[ $key . '_subject' ] ) );
+				}
+				if ( isset( $raw[ $key . '_body' ] ) ) {
+					$this->settings->set( $key . '_body', wp_kses_post( $raw[ $key . '_body' ] ) );
+				}
+			}
 		}
 		if ( isset( $raw['payout_instructions'] ) ) {
 			$this->settings->set( 'payout_instructions', sanitize_textarea_field( $raw['payout_instructions'] ) );
@@ -400,6 +577,12 @@ class WSAM_Admin {
 				$this->settings->set( $key, array_values( $ids ) );
 			}
 		}
+
+		/**
+		 * Fires after the settings screen is saved, so modules can react (e.g.
+		 * Share & Earn keeps its affiliate group in step with the saved rate).
+		 */
+		do_action( 'wsam_settings_saved' );
 	}
 
 	/**
@@ -469,6 +652,14 @@ class WSAM_Admin {
 		}
 		if ( isset( $_GET['date_to'] ) ) {
 			$args['date_to'] = sanitize_text_field( wp_unslash( $_GET['date_to'] ) );
+		}
+		if ( in_array( $type, array( 'payouts', 'payouts_xlsx' ), true ) ) {
+			if ( ! empty( $_GET['status'] ) ) {
+				$args['status'] = sanitize_key( wp_unslash( $_GET['status'] ) );
+			}
+			if ( ! empty( $_GET['affiliate_id'] ) ) {
+				$args['affiliate_id'] = absint( wp_unslash( $_GET['affiliate_id'] ) );
+			}
 		}
 		WSAM_CSV::export( $type, $args );
 	}
@@ -647,7 +838,9 @@ class WSAM_Admin {
 		$referrals = ( new WSAM_Referral() )->get_by_order( $order->get_id() );
 		if ( $referrals ) {
 			foreach ( $referrals as $ref ) {
-				echo '<p><strong>' . esc_html__( 'Commission:', 'woocommerce-smart-affiliate-manager' ) . '</strong> ' . wp_kses_post( wc_price( (float) $ref->commission_amount ) ) . ' (' . esc_html( $ref->status ) . ')</p>';
+				$label = WSAM_Upline::is_upline_referral( $ref ) ? __( 'Upline commission:', 'woocommerce-smart-affiliate-manager' ) : __( 'Commission:', 'woocommerce-smart-affiliate-manager' );
+				$owner = WSAM_Upline::is_upline_referral( $ref ) ? ( new WSAM_Affiliate() )->get( (int) $ref->affiliate_id ) : null;
+				echo '<p><strong>' . esc_html( $label ) . '</strong> ' . wp_kses_post( wc_price( (float) $ref->commission_amount ) ) . ' (' . esc_html( $ref->status ) . ')' . ( $owner ? ' &mdash; ' . esc_html( $owner->affiliate_code ) : '' ) . '</p>';
 			}
 		}
 	}

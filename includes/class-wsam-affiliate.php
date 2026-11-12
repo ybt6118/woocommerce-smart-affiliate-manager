@@ -15,6 +15,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 class WSAM_Affiliate {
 
 	/**
+	 * User meta keys for contact details captured at registration.
+	 */
+	const META_WEBSITE = 'wsam_website';
+	const META_PHONE   = 'wsam_phone';
+
+	/**
 	 * Valid affiliate statuses.
 	 *
 	 * @return array
@@ -58,6 +64,7 @@ class WSAM_Affiliate {
 			'affiliate_code'      => $this->generate_code(),
 			'custom_slug'         => '',
 			'group_id'            => 0,
+			'upline_id'           => 0,
 			'max_links'           => -1,
 			'can_set_own_slug'    => -1,
 			'status'              => $status,
@@ -80,6 +87,7 @@ class WSAM_Affiliate {
 				'affiliate_code'      => sanitize_text_field( $data['affiliate_code'] ),
 				'custom_slug'         => $this->sanitize_slug( $data['custom_slug'] ),
 				'group_id'            => absint( $data['group_id'] ),
+				'upline_id'           => absint( $data['upline_id'] ),
 				'max_links'           => (int) $data['max_links'],
 				'can_set_own_slug'    => (int) $data['can_set_own_slug'],
 				'status'              => sanitize_key( $data['status'] ),
@@ -93,7 +101,7 @@ class WSAM_Affiliate {
 				'created_at'          => $data['created_at'],
 				'updated_at'          => $data['updated_at'],
 			),
-			array( '%d', '%s', '%s', '%d', '%d', '%d', '%s', '%s', '%f', '%s', '%s', '%s', '%s', '%s', '%s', '%s' )
+			array( '%d', '%s', '%s', '%d', '%d', '%d', '%d', '%s', '%s', '%f', '%s', '%s', '%s', '%s', '%s', '%s', '%s' )
 		);
 
 		if ( ! $result ) {
@@ -130,6 +138,7 @@ class WSAM_Affiliate {
 			'affiliate_code'      => '%s',
 			'custom_slug'         => '%s',
 			'group_id'            => '%d',
+			'upline_id'           => '%d',
 			'max_links'           => '%d',
 			'can_set_own_slug'    => '%d',
 			'status'              => '%s',
@@ -149,6 +158,7 @@ class WSAM_Affiliate {
 			switch ( $key ) {
 				case 'user_id':
 				case 'group_id':
+				case 'upline_id':
 					$fields[ $key ] = absint( $data[ $key ] );
 					break;
 				case 'max_links':
@@ -194,6 +204,38 @@ class WSAM_Affiliate {
 		do_action( 'wsam_affiliate_updated', absint( $id ), $fields );
 
 		return false !== $result;
+	}
+
+	/**
+	 * Admin display block for an affiliate: name, email and code.
+	 *
+	 * @param object|null $affiliate    Affiliate row.
+	 * @param int         $fallback_id  Id to show when the row is missing.
+	 * @return string Escaped HTML.
+	 */
+	public static function admin_label( $affiliate, $fallback_id = 0 ) {
+		if ( ! $affiliate ) {
+			return $fallback_id ? esc_html( '#' . absint( $fallback_id ) ) : '&mdash;';
+		}
+		$user  = ! empty( $affiliate->user_id ) ? get_userdata( (int) $affiliate->user_id ) : null;
+		$name  = '';
+		$email = '';
+		if ( $user ) {
+			$name  = trim( $user->first_name . ' ' . $user->last_name );
+			$name  = '' !== $name ? $name : $user->display_name;
+			$email = $user->user_email;
+		}
+		if ( '' === $email && ! empty( $affiliate->payment_email ) ) {
+			$email = $affiliate->payment_email;
+		}
+		$out = '<strong>' . esc_html( '' !== $name ? $name : '#' . absint( $affiliate->id ) ) . '</strong>';
+		if ( '' !== $email ) {
+			$out .= '<br><a href="mailto:' . esc_attr( $email ) . '">' . esc_html( $email ) . '</a>';
+		}
+		if ( ! empty( $affiliate->affiliate_code ) ) {
+			$out .= '<br><small><code>' . esc_html( $affiliate->affiliate_code ) . '</code></small>';
+		}
+		return $out;
 	}
 
 	/**
@@ -313,8 +355,15 @@ class WSAM_Affiliate {
 		 *
 		 * @param array $reserved Reserved slugs.
 		 */
-		$reserved = apply_filters( 'wsam_reserved_slugs', array( 'admin', 'ref', 'affiliate', 'wp', 'wp-admin' ) );
+		$reserved = apply_filters( 'wsam_reserved_slugs', array( 'admin', 'ref', 'affiliate', 'wp', 'wp-admin', 'shop', 'cart', 'checkout', 'my-account' ) );
 		if ( in_array( $slug, array_map( 'sanitize_title', (array) $reserved ), true ) ) {
+			return false;
+		}
+
+		// The name becomes a clean root-level link (home_url('/name')), so it must
+		// not collide with an existing page/post/product slug, or the link would
+		// open that content instead of tracking the referral.
+		if ( $this->slug_reserved_by_content( $slug ) ) {
 			return false;
 		}
 
@@ -328,6 +377,48 @@ class WSAM_Affiliate {
 			)
 		);
 		return empty( $found );
+	}
+
+	/**
+	 * Whether a slug is already owned by a published page, post or product.
+	 *
+	 * Keeps a clean text referral link (home_url('/name')) from shadowing real
+	 * site content.
+	 *
+	 * @param string $slug Sanitized slug.
+	 * @return bool
+	 */
+	public function slug_reserved_by_content( $slug ) {
+		$slug = $this->sanitize_slug( $slug );
+		if ( '' === $slug ) {
+			return true;
+		}
+
+		if ( get_page_by_path( $slug, OBJECT, 'page' ) ) {
+			return true;
+		}
+
+		$post_types = get_post_types( array( 'public' => true ), 'names' );
+		unset( $post_types['attachment'] );
+		$hits = get_posts(
+			array(
+				'name'             => $slug,
+				'post_type'        => array_values( $post_types ),
+				'post_status'      => 'publish',
+				'numberposts'      => 1,
+				'fields'           => 'ids',
+				'no_found_rows'    => true,
+				'suppress_filters' => true,
+			)
+		);
+
+		/**
+		 * Filter whether a slug is considered reserved by existing site content.
+		 *
+		 * @param bool   $reserved Whether the slug collides with content.
+		 * @param string $slug     The slug being checked.
+		 */
+		return (bool) apply_filters( 'wsam_slug_reserved_by_content', ! empty( $hits ), $slug );
 	}
 
 	/**
@@ -521,12 +612,34 @@ class WSAM_Affiliate {
 	/**
 	 * Build the referral URL for an affiliate code.
 	 *
-	 * @param string $code       Affiliate code.
-	 * @param string $target_url Base URL (defaults to home).
+	 * The affiliate's main shareable link is now a clean text link built from
+	 * their name — home_url('/name') — instead of a ?ref= query string. When a
+	 * specific target URL or per-link slug is supplied (the product / category
+	 * / per-link tracked links created in the link generator), the query-string
+	 * form is kept so those continue to point at their target and track
+	 * per-link, exactly as before.
+	 *
+	 * @param string $code       Affiliate name/code used as the clean path.
+	 * @param string $target_url Base URL for a targeted link (defaults to home).
 	 * @param string $link_slug  Optional wsam_link slug.
 	 * @return string
 	 */
 	public function referral_url( $code, $target_url = '', $link_slug = '' ) {
+		// Clean text link: home_url('/name'). Only for the plain personal link
+		// (no specific target and no per-link slug).
+		if ( '' === $target_url && '' === $link_slug ) {
+			$url = home_url( '/' . rawurlencode( trim( (string) $code, '/' ) ) );
+
+			/**
+			 * Filter the clean personal referral URL.
+			 *
+			 * @param string $url  The clean referral URL.
+			 * @param string $code The affiliate name/code.
+			 */
+			return apply_filters( 'wsam_referral_url', $url, $code );
+		}
+
+		// Query-string form for targeted / per-link tracked links (unchanged).
 		$settings = new WSAM_Settings();
 		$param    = $settings->get( 'referral_param', 'ref' );
 		$base     = $target_url ? $target_url : home_url( '/' );

@@ -24,7 +24,7 @@ class WSAM_Database {
 	/**
 	 * Current schema version. Bump when tables change.
 	 */
-	const DB_VERSION = '1.3.0';
+	const DB_VERSION = '1.8.12';
 
 	/**
 	 * Get a fully-qualified table name with prefix.
@@ -64,6 +64,12 @@ class WSAM_Database {
 	public static function affiliate_products() {
 		return self::table( 'affiliate_products' );
 	}
+	public static function shares() {
+		return self::table( 'shares' );
+	}
+	public static function credits() {
+		return self::table( 'credits' );
+	}
 
 	/**
 	 * Run dbDelta to create/upgrade all tables.
@@ -88,6 +94,7 @@ class WSAM_Database {
 			affiliate_code VARCHAR(60) NOT NULL DEFAULT '',
 			custom_slug VARCHAR(120) NOT NULL DEFAULT '',
 			group_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			upline_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
 			max_links BIGINT NOT NULL DEFAULT -1,
 			can_set_own_slug TINYINT NOT NULL DEFAULT -1,
 			status VARCHAR(20) NOT NULL DEFAULT 'pending',
@@ -104,6 +111,7 @@ class WSAM_Database {
 			UNIQUE KEY affiliate_code (affiliate_code),
 			KEY custom_slug (custom_slug),
 			KEY user_id (user_id),
+			KEY upline_id (upline_id),
 			KEY status (status)
 		) {$charset_collate};";
 
@@ -202,6 +210,11 @@ class WSAM_Database {
 			commission_type VARCHAR(20) NOT NULL DEFAULT 'percentage',
 			commission_rate DECIMAL(15,4) NOT NULL DEFAULT 0,
 			max_links BIGINT NOT NULL DEFAULT -1,
+			customer_discount_type VARCHAR(20) NOT NULL DEFAULT 'percentage',
+			customer_discount_value DECIMAL(15,4) NOT NULL DEFAULT 0,
+			gift_product_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			gift_qty INT NOT NULL DEFAULT 1,
+			gift_min_spend DECIMAL(15,4) NOT NULL DEFAULT 0,
 			created_at DATETIME NOT NULL DEFAULT '0000-00-00 00:00:00',
 			updated_at DATETIME NOT NULL DEFAULT '0000-00-00 00:00:00',
 			PRIMARY KEY  (id)
@@ -220,6 +233,57 @@ class WSAM_Database {
 			PRIMARY KEY  (id),
 			KEY affiliate_id (affiliate_id),
 			KEY target (target_type,target_id)
+		) {$charset_collate};";
+
+		// Share & Earn: one row per share action performed by a customer.
+		$shares = self::shares();
+		$sql[]  = "CREATE TABLE {$shares} (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			affiliate_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			user_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			link_id BIGINT UNSIGNED NULL,
+			product_id BIGINT UNSIGNED NULL,
+			channel VARCHAR(20) NOT NULL DEFAULT '',
+			recipients SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+			created_at DATETIME NOT NULL DEFAULT '0000-00-00 00:00:00',
+			PRIMARY KEY  (id),
+			KEY affiliate_id (affiliate_id),
+			KEY user_id (user_id),
+			KEY product_id (product_id),
+			KEY channel (channel),
+			KEY created_at (created_at)
+		) {$charset_collate};";
+
+		/*
+		 * Store-credit ledger. Every row is an immutable entry; 'earn' rows are
+		 * credit "lots" whose `remaining` is drawn down (oldest expiry first)
+		 * as the customer spends, so a balance is always
+		 * SUM(remaining) over unexpired earn rows.
+		 */
+		$credits = self::credits();
+		$sql[]   = "CREATE TABLE {$credits} (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			user_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			affiliate_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			entry_type VARCHAR(20) NOT NULL DEFAULT 'earn',
+			amount DECIMAL(15,4) NOT NULL DEFAULT 0,
+			remaining DECIMAL(15,4) NOT NULL DEFAULT 0,
+			referral_id BIGINT UNSIGNED NULL,
+			order_id BIGINT UNSIGNED NULL,
+			status VARCHAR(20) NOT NULL DEFAULT 'active',
+			available_at DATETIME NULL,
+			expires_at DATETIME NULL,
+			note VARCHAR(255) NOT NULL DEFAULT '',
+			created_at DATETIME NOT NULL DEFAULT '0000-00-00 00:00:00',
+			PRIMARY KEY  (id),
+			KEY user_id (user_id),
+			KEY affiliate_id (affiliate_id),
+			KEY entry_type (entry_type),
+			KEY referral_id (referral_id),
+			KEY order_id (order_id),
+			KEY available_at (available_at),
+			KEY expires_at (expires_at),
+			KEY created_at (created_at)
 		) {$charset_collate};";
 
 		foreach ( $sql as $statement ) {
@@ -252,6 +316,8 @@ class WSAM_Database {
 			self::settings(),
 			self::groups(),
 			self::affiliate_products(),
+			self::shares(),
+			self::credits(),
 		);
 		foreach ( $tables as $table ) {
 			// Table names are internally generated, not user input.

@@ -100,7 +100,7 @@ class WSAM_Links_List_Table extends WP_List_Table {
 	 */
 	protected function column_affiliate( $item ) {
 		$a = ( new WSAM_Affiliate() )->get( $item->affiliate_id );
-		return $a ? esc_html( $a->affiliate_code ) : '&mdash;';
+		return WSAM_Affiliate::admin_label( $a, (int) $item->affiliate_id );
 	}
 
 	/**
