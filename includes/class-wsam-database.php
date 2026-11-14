@@ -94,7 +94,6 @@ class WSAM_Database {
 			affiliate_code VARCHAR(60) NOT NULL DEFAULT '',
 			custom_slug VARCHAR(120) NOT NULL DEFAULT '',
 			group_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
-			upline_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
 			max_links BIGINT NOT NULL DEFAULT -1,
 			can_set_own_slug TINYINT NOT NULL DEFAULT -1,
 			status VARCHAR(20) NOT NULL DEFAULT 'pending',
@@ -111,7 +110,6 @@ class WSAM_Database {
 			UNIQUE KEY affiliate_code (affiliate_code),
 			KEY custom_slug (custom_slug),
 			KEY user_id (user_id),
-			KEY upline_id (upline_id),
 			KEY status (status)
 		) {$charset_collate};";
 

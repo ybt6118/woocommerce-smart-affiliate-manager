@@ -128,7 +128,6 @@ class WSAM_Affiliate_Portal {
 				'referrals' => $referral->query( array( 'affiliate_id' => $affiliate->id, 'per_page' => 20 ) ),
 				'payouts'   => ( new WSAM_Payout() )->query( array( 'affiliate_id' => $affiliate->id, 'per_page' => 20 ) ),
 				'top_links' => $reports->top_links( 5, $affiliate->id ),
-				'upline_module' => new WSAM_Upline(),
 				'assets'    => get_option( 'wsam_marketing_assets', array() ),
 				'link_manager' => $lm,
 			)
@@ -367,8 +366,15 @@ class WSAM_Affiliate_Portal {
 			if ( '' !== $phone ) {
 				update_user_meta( $user_id, WSAM_Affiliate::META_PHONE, $phone );
 			}
-			// Signed up through another affiliate's link: they become the upline.
-			( new WSAM_Upline() )->link_from_visitor( (int) $id, (int) $user_id );
+			/**
+			 * Fires when a visitor registers as an affiliate through the
+			 * portal sign-up form (not admin-created or Share & Earn).
+			 *
+			 * @since 1.8.14
+			 * @param int $id      New affiliate id.
+			 * @param int $user_id New affiliate's user id.
+			 */
+			do_action( 'wsam_affiliate_registered', (int) $id, (int) $user_id );
 			if ( $new_account ) {
 				// Log the new user straight in.
 				wp_set_current_user( $user_id );

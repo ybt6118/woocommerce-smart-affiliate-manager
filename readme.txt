@@ -8,7 +8,7 @@ Tested up to: 6.6
 Requires PHP: 7.4
 WC requires at least: 7.0
 WC tested up to: 9.0
-Stable tag: 1.8.13
+Stable tag: 1.8.14
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Copyright: © 2026 Uniczen Creation Sdn. Bhd. 201501023514 (1148843-X). All rights reserved.
@@ -83,6 +83,12 @@ Not through the obvious routes. Sharing to their own email address is rejected, 
 Only a salted hash of the IP is stored (configurable), never the raw IP.
 
 == Changelog ==
+
+= 1.8.14 =
+**Upline Commission moved to an add-on**
+* Change: The "Upline commission (%)" setting (shown as "Coming Soon" under Settings → Commission) has been removed from the main plugin. The feature now lives in a separate add-on plugin, "Smart Affiliate Manager – Upline Commission". Install and activate the add-on to use it; without it, nothing about uplines appears anywhere.
+* Existing upline links and upline commission records are kept in the database and are picked up again by the add-on.
+* Dev: New hooks for add-ons — `wsam_referral_recorded`, `wsam_affiliate_registered`, `wsam_settings_commission_rows`, `wsam_affiliate_edit_rows`, `wsam_affiliate_edit_notices`, `wsam_admin_affiliate_saved`, `wsam_admin_affiliate_saved_redirect_args`, `wsam_portal_dashboard_after_stats`, `wsam_bonus_referral_sources`, `wsam_referral_commission_note`. `WSAM_Tracking::is_self_referral()` is now public.
 
 = 1.8.13 =
 **Settings**

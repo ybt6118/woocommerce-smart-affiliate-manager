@@ -71,8 +71,8 @@ class WSAM_Lifetime_Commissions {
 		if ( ! $this->settings->is_enabled( 'lifetime_commissions_enabled' ) ) {
 			return;
 		}
-		// An upline bonus never binds the customer to the upline.
-		if ( isset( $data['referral_source'] ) && WSAM_Upline::SOURCE === $data['referral_source'] ) {
+		// A bonus row (e.g. upline commission) never binds the customer.
+		if ( WSAM_Referral::is_bonus_referral( (array) $data ) ) {
 			return;
 		}
 		$customer_id  = isset( $data['customer_id'] ) ? (int) $data['customer_id'] : 0;

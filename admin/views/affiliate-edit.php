@@ -22,9 +22,15 @@ $referral = new WSAM_Referral();
 		<div class="notice notice-error is-dismissible"><p><?php esc_html_e( 'That custom slug is already in use. Other changes were not saved — please choose a different slug.', 'woocommerce-smart-affiliate-manager' ); ?></p></div>
 	<?php endif; ?>
 
-	<?php if ( isset( $_GET['upline_invalid'] ) ) : // phpcs:ignore WordPress.Security.NonceVerification.Recommended ?>
-		<div class="notice notice-error is-dismissible"><p><?php esc_html_e( 'Upline not changed: no other affiliate matches that code / ID. Other changes were saved.', 'woocommerce-smart-affiliate-manager' ); ?></p></div>
-	<?php endif; ?>
+	<?php
+	/**
+	 * Print notices at the top of the affiliate edit screen (used by add-ons).
+	 *
+	 * @since 1.8.14
+	 * @param object $affiliate Affiliate row.
+	 */
+	do_action( 'wsam_affiliate_edit_notices', $affiliate );
+	?>
 
 	<?php include __DIR__ . '/partial-resend-notice.php'; ?>
 
@@ -66,43 +72,15 @@ $referral = new WSAM_Referral();
 					<p class="description"><?php esc_html_e( 'Maximum links this affiliate may create. Use -1 to inherit the global setting, or 0 for unlimited.', 'woocommerce-smart-affiliate-manager' ); ?></p>
 				</td>
 			</tr>
-			<?php if ( WSAM_Upline::is_available() ) : ?>
 			<?php
-			$wsam_upline_mod = new WSAM_Upline();
-			$wsam_upline     = $wsam_upline_mod->get_upline( $affiliate );
-			$wsam_downlines  = $wsam_upline_mod->get_downlines( (int) $affiliate->id );
+			/**
+			 * Add extra rows to the affiliate edit form (used by add-ons).
+			 *
+			 * @since 1.8.14
+			 * @param object $affiliate Affiliate row.
+			 */
+			do_action( 'wsam_affiliate_edit_rows', $affiliate );
 			?>
-			<tr>
-				<th><label><?php esc_html_e( 'Upline (introducer)', 'woocommerce-smart-affiliate-manager' ); ?></label></th>
-				<td>
-					<input type="text" name="wsam_upline" value="<?php echo $wsam_upline ? esc_attr( $wsam_upline->affiliate_code ) : ''; ?>" class="regular-text" placeholder="<?php esc_attr_e( 'Affiliate code, custom slug or ID', 'woocommerce-smart-affiliate-manager' ); ?>" />
-					<?php if ( $wsam_upline ) : ?>
-						<p><a href="<?php echo esc_url( admin_url( 'admin.php?page=wsam-affiliates&action=edit&id=' . (int) $wsam_upline->id ) ); ?>"><?php echo esc_html( WSAM_Upline::display_name( $wsam_upline ) ); ?></a>
-						<?php if ( 'approved' !== $wsam_upline->status ) : ?>
-							&mdash; <em><?php esc_html_e( 'not approved, so no upline commission is paid', 'woocommerce-smart-affiliate-manager' ); ?></em>
-						<?php endif; ?></p>
-					<?php endif; ?>
-					<p class="description"><?php esc_html_e( 'The affiliate who introduced this one. They earn the upline commission % (Settings > Commission) on this affiliate\'s orders. Leave blank for none.', 'woocommerce-smart-affiliate-manager' ); ?></p>
-				</td>
-			</tr>
-			<tr>
-				<th><label><?php esc_html_e( 'Downlines', 'woocommerce-smart-affiliate-manager' ); ?></label></th>
-				<td>
-					<?php if ( $wsam_downlines ) : ?>
-						<?php
-						$wsam_dl_links = array();
-						foreach ( $wsam_downlines as $wsam_dl ) {
-							$wsam_dl_links[] = '<a href="' . esc_url( admin_url( 'admin.php?page=wsam-affiliates&action=edit&id=' . (int) $wsam_dl->id ) ) . '">' . esc_html( WSAM_Upline::display_name( $wsam_dl ) ) . '</a> <small>(' . esc_html( $wsam_dl->affiliate_code ) . ')</small>';
-						}
-						echo wp_kses_post( implode( ', ', $wsam_dl_links ) );
-						?>
-						<p class="description"><?php printf( esc_html__( 'Total upline commission earned: %s', 'woocommerce-smart-affiliate-manager' ), wp_kses_post( wc_price( $wsam_upline_mod->sum_bonus( (int) $affiliate->id ) ) ) ); ?></p>
-					<?php else : ?>
-						<span class="description"><?php esc_html_e( 'None yet.', 'woocommerce-smart-affiliate-manager' ); ?></span>
-					<?php endif; ?>
-				</td>
-			</tr>
-			<?php endif; ?>
 			<tr>
 				<th><label><?php esc_html_e( 'Status', 'woocommerce-smart-affiliate-manager' ); ?></label></th>
 				<td>

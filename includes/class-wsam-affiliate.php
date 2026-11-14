@@ -64,7 +64,6 @@ class WSAM_Affiliate {
 			'affiliate_code'      => $this->generate_code(),
 			'custom_slug'         => '',
 			'group_id'            => 0,
-			'upline_id'           => 0,
 			'max_links'           => -1,
 			'can_set_own_slug'    => -1,
 			'status'              => $status,
@@ -87,7 +86,6 @@ class WSAM_Affiliate {
 				'affiliate_code'      => sanitize_text_field( $data['affiliate_code'] ),
 				'custom_slug'         => $this->sanitize_slug( $data['custom_slug'] ),
 				'group_id'            => absint( $data['group_id'] ),
-				'upline_id'           => absint( $data['upline_id'] ),
 				'max_links'           => (int) $data['max_links'],
 				'can_set_own_slug'    => (int) $data['can_set_own_slug'],
 				'status'              => sanitize_key( $data['status'] ),
@@ -138,7 +136,6 @@ class WSAM_Affiliate {
 			'affiliate_code'      => '%s',
 			'custom_slug'         => '%s',
 			'group_id'            => '%d',
-			'upline_id'           => '%d',
 			'max_links'           => '%d',
 			'can_set_own_slug'    => '%d',
 			'status'              => '%s',
@@ -158,7 +155,6 @@ class WSAM_Affiliate {
 			switch ( $key ) {
 				case 'user_id':
 				case 'group_id':
-				case 'upline_id':
 					$fields[ $key ] = absint( $data[ $key ] );
 					break;
 				case 'max_links':

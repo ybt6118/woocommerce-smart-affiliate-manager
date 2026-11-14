@@ -158,8 +158,9 @@ class WSAM_Referrals_List_Table extends WP_List_Table {
 	 */
 	protected function column_commission( $item ) {
 		$out = wp_kses_post( wc_price( (float) $item->commission_amount ) );
-		if ( WSAM_Upline::is_upline_referral( $item ) ) {
-			$out .= '<br><small>' . esc_html__( 'Upline commission', 'woocommerce-smart-affiliate-manager' ) . '</small>';
+		$note = WSAM_Referral::commission_note( $item, 'admin' );
+		if ( '' !== $note ) {
+			$out .= '<br><small>' . esc_html( $note ) . '</small>';
 		}
 		return $out;
 	}

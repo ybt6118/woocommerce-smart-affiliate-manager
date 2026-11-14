@@ -180,22 +180,15 @@ endif;
 			wsam_checkbox_row( $settings, 'commission_include_tax', __( 'Include tax in commission base', 'woocommerce-smart-affiliate-manager' ) );
 			wsam_checkbox_row( $settings, 'commission_include_shipping', __( 'Include shipping in commission base (store-wide only)', 'woocommerce-smart-affiliate-manager' ) );
 			?>
-			<tr>
-				<th><?php esc_html_e( 'Upline commission (%)', 'woocommerce-smart-affiliate-manager' ); ?>
-					<?php if ( ! WSAM_Upline::is_available() ) : ?>
-						<br><span style="display:inline-block;margin-top:4px;padding:2px 8px;border-radius:10px;background:#f0b849;color:#1d2327;font-size:11px;font-weight:600;"><?php esc_html_e( 'Coming Soon', 'woocommerce-smart-affiliate-manager' ); ?></span>
-					<?php endif; ?>
-				</th>
-				<td>
-					<?php if ( ! WSAM_Upline::is_available() ) : ?>
-					<input type="number" value="0" class="small-text" disabled /> %
-					<p class="description" style="max-width:640px;"><?php esc_html_e( 'Coming soon: pay the affiliate who introduced another affiliate (their upline) a % of every order their downline brings in — one level only. This feature is not active yet.', 'woocommerce-smart-affiliate-manager' ); ?></p>
-					<?php else : ?>
-					<input type="number" step="0.01" min="0" max="100" name="upline_commission_rate" value="<?php echo esc_attr( $settings->get( 'upline_commission_rate', 0 ) ); ?>" class="small-text" /> %
-					<p class="description" style="max-width:640px;"><?php esc_html_e( 'When an affiliate earns commission on an order, the affiliate who introduced them (their upline) also earns this % of the same order amount. Only one level is paid — the upline\'s own upline earns nothing. Affiliates who sign up through another affiliate\'s referral link are linked to that affiliate automatically; you can also set the upline on the affiliate\'s edit page. Set to 0 to switch off.', 'woocommerce-smart-affiliate-manager' ); ?></p>
-					<?php endif; ?>
-				</td>
-			</tr>
+			<?php
+			/**
+			 * Add extra rows to Settings > Commission (used by add-ons).
+			 *
+			 * @since 1.8.14
+			 * @param WSAM_Settings $settings Settings.
+			 */
+			do_action( 'wsam_settings_commission_rows', $settings );
+			?>
 		</table>
 
 		</div>

@@ -66,7 +66,6 @@ class WSAM_Settings {
 			'commission_basis'         => 'after_discount', // before_discount|after_discount.
 			'commission_include_tax'   => 0,
 			'commission_include_shipping' => 0,
-			'upline_commission_rate'   => 0, // % of order amount paid to the downline's direct upline. 0 = off.
 
 			// Payout.
 			'minimum_payout'           => 50,

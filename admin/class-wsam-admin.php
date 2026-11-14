@@ -410,22 +410,6 @@ class WSAM_Admin {
 				}
 			}
 
-			// Upline (introducer).
-			if ( WSAM_Upline::is_available() && isset( $_POST['wsam_upline'] ) ) {
-				$upline_mod   = new WSAM_Upline();
-				$upline_input = sanitize_text_field( wp_unslash( $_POST['wsam_upline'] ) );
-				if ( '' === trim( $upline_input ) ) {
-					$upline_mod->set_upline( $id, 0 );
-				} else {
-					$upline_row = $upline_mod->resolve_input( $upline_input );
-					if ( $upline_row && (int) $upline_row->id !== $id ) {
-						$upline_mod->set_upline( $id, (int) $upline_row->id );
-					} else {
-						$upline_invalid = true;
-					}
-				}
-			}
-
 			// Share & Earn: pay this affiliate in store credit (or back to cash).
 			if ( isset( $_POST['wsam_share_credit_present'] ) ) {
 				$row = $model->get( $id );
@@ -438,11 +422,23 @@ class WSAM_Admin {
 				}
 			}
 
-			if ( ! empty( $upline_invalid ) ) {
-				$this->redirect_clean( 'wsam-affiliates', array( 'action' => 'edit', 'id' => $id, 'upline_invalid' => 1 ) );
-			}
+			/**
+			 * Fires after the affiliate edit screen is saved (nonce already
+			 * verified), so add-ons can save their own fields.
+			 *
+			 * @since 1.8.14
+			 * @param int $id Affiliate id.
+			 */
+			do_action( 'wsam_admin_affiliate_saved', $id );
 
-			$this->redirect_clean( 'wsam-affiliates', array( 'updated' => 1 ) );
+			/**
+			 * Filter where the admin lands after saving an affiliate.
+			 *
+			 * @since 1.8.14
+			 * @param array $args Query args for the Affiliates page.
+			 * @param int   $id   Affiliate id.
+			 */
+			$this->redirect_clean( 'wsam-affiliates', (array) apply_filters( 'wsam_admin_affiliate_saved_redirect_args', array( 'updated' => 1 ), $id ) );
 		}
 
 		// Generate payout batch.
@@ -494,9 +490,6 @@ class WSAM_Admin {
 			'share_earn_commission_rate', 'share_earn_max_emails_per_day', 'share_earn_max_recipients',
 			'credit_expiry_days', 'credit_hold_days',
 		);
-		if ( WSAM_Upline::is_available() ) {
-			$ints[] = 'upline_commission_rate';
-		}
 		foreach ( $ints as $key ) {
 			if ( isset( $raw[ $key ] ) ) {
 				$this->settings->set( $key, (float) $raw[ $key ] );
@@ -838,8 +831,9 @@ class WSAM_Admin {
 		$referrals = ( new WSAM_Referral() )->get_by_order( $order->get_id() );
 		if ( $referrals ) {
 			foreach ( $referrals as $ref ) {
-				$label = WSAM_Upline::is_upline_referral( $ref ) ? __( 'Upline commission:', 'woocommerce-smart-affiliate-manager' ) : __( 'Commission:', 'woocommerce-smart-affiliate-manager' );
-				$owner = WSAM_Upline::is_upline_referral( $ref ) ? ( new WSAM_Affiliate() )->get( (int) $ref->affiliate_id ) : null;
+				$note  = WSAM_Referral::commission_note( $ref, 'admin' );
+				$label = '' !== $note ? $note . ':' : __( 'Commission:', 'woocommerce-smart-affiliate-manager' );
+				$owner = WSAM_Referral::is_bonus_referral( $ref ) ? ( new WSAM_Affiliate() )->get( (int) $ref->affiliate_id ) : null;
 				echo '<p><strong>' . esc_html( $label ) . '</strong> ' . wp_kses_post( wc_price( (float) $ref->commission_amount ) ) . ' (' . esc_html( $ref->status ) . ')' . ( $owner ? ' &mdash; ' . esc_html( $owner->affiliate_code ) : '' ) . '</p>';
 			}
 		}

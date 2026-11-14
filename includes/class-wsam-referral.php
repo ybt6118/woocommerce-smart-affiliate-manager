@@ -276,12 +276,66 @@ class WSAM_Referral {
 			$where   .= ' AND status = %s';
 			$params[] = $status;
 		}
-		// Upline bonus rows are not orders the affiliate referred themselves.
-		$where .= " AND referral_source <> 'upline'";
+		// Bonus rows (e.g. add-on upline commission) are not orders the
+		// affiliate referred themselves.
+		$bonus = self::bonus_sources();
+		if ( $bonus ) {
+			$where .= ' AND referral_source NOT IN (' . implode( ',', array_fill( 0, count( $bonus ), '%s' ) ) . ')';
+			$params = array_merge( $params, $bonus );
+		}
 		$sql = "SELECT COUNT(*) FROM {$table} {$where}";
 		if ( $params ) {
 			$sql = $wpdb->prepare( $sql, $params ); // phpcs:ignore WordPress.DB.PreparedSQL
 		}
 		return (int) $wpdb->get_var( $sql ); // phpcs:ignore WordPress.DB.PreparedSQL
+	}
+
+	/**
+	 * Referral sources that are "bonus" rows riding on another affiliate's
+	 * sale (not orders the affiliate referred themselves). Empty in core;
+	 * add-ons register their own source via the filter.
+	 *
+	 * @since 1.8.14
+	 * @return string[]
+	 */
+	public static function bonus_sources() {
+		/**
+		 * Filter the bonus referral sources.
+		 *
+		 * @param string[] $sources Sources, e.g. array( 'upline' ).
+		 */
+		return array_values( array_filter( array_map( 'strval', (array) apply_filters( 'wsam_bonus_referral_sources', array() ) ) ) );
+	}
+
+	/**
+	 * Whether a referral row (or referral data array) is a bonus row.
+	 *
+	 * @since 1.8.14
+	 * @param object|array $referral Referral row or data.
+	 * @return bool
+	 */
+	public static function is_bonus_referral( $referral ) {
+		$source = is_array( $referral ) ? ( isset( $referral['referral_source'] ) ? $referral['referral_source'] : '' ) : ( isset( $referral->referral_source ) ? $referral->referral_source : '' );
+		return '' !== (string) $source && in_array( (string) $source, self::bonus_sources(), true );
+	}
+
+	/**
+	 * Small note shown under a referral's commission (admin list, order box,
+	 * affiliate portal). Empty in core; add-ons describe their bonus rows.
+	 *
+	 * @since 1.8.14
+	 * @param object $referral Referral row.
+	 * @param string $context  'admin' or 'portal'.
+	 * @return string Plain text.
+	 */
+	public static function commission_note( $referral, $context = 'admin' ) {
+		/**
+		 * Filter the note shown under a referral's commission.
+		 *
+		 * @param string $note     Plain-text note ('' for none).
+		 * @param object $referral Referral row.
+		 * @param string $context  'admin' or 'portal'.
+		 */
+		return (string) apply_filters( 'wsam_referral_commission_note', '', $referral, $context );
 	}
 }

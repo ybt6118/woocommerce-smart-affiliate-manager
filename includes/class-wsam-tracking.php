@@ -703,15 +703,22 @@ class WSAM_Tracking {
 			( new WSAM_Link_Manager() )->increment_conversions( $link->id );
 		}
 
-		// Upline bonus: the affiliate who introduced this one earns X% of the
-		// same commissionable amount (one level only).
-		if ( $total_base > 0 ) {
-			$upline_module = new WSAM_Upline();
-			$upline        = $upline_module->get_upline( $affiliate );
-			if ( $upline ) {
-				$upline_module->record_for_order( $order, $affiliate, $total_base, $status, $flagged, $this->is_self_referral( $upline, $order ) );
-			}
-		}
+		/**
+		 * Fires after an affiliate's referral has been recorded for an order.
+		 * Add-ons (e.g. Upline Commission) use this to create extra referral
+		 * rows that ride on the same order.
+		 *
+		 * @since 1.8.14
+		 *
+		 * @param int           $referral_id Referral id just created.
+		 * @param WC_Order      $order       Order.
+		 * @param object        $affiliate   Affiliate credited with the order.
+		 * @param float         $total_base  Commissionable order amount.
+		 * @param string        $status      Status given to the referral.
+		 * @param bool          $flagged     Whether the referral was flagged.
+		 * @param WSAM_Tracking $tracking    This tracking instance.
+		 */
+		do_action( 'wsam_referral_recorded', (int) $referral_id, $order, $affiliate, (float) $total_base, $status, (bool) $flagged, $this );
 
 		return (int) $referral_id;
 	}
@@ -1086,7 +1093,7 @@ class WSAM_Tracking {
 	 * @param WC_Order $order     Order.
 	 * @return bool
 	 */
-	private function is_self_referral( $affiliate, $order ) {
+	public function is_self_referral( $affiliate, $order ) {
 		// Same user id.
 		if ( $affiliate->user_id && (int) $affiliate->user_id === (int) $order->get_customer_id() ) {
 			return true;

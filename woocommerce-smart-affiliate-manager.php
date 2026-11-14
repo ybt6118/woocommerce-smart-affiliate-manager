@@ -3,7 +3,7 @@
  * Plugin Name:       WooCommerce Smart Affiliate Manager
  * Plugin URI:        https://uniczen.com
  * Description:       A full-featured affiliate management system for WooCommerce: affiliates, referrals, commissions, payouts, product/category-specific affiliate links, dynamic discounts, admin discount rules, auto-created affiliate coupons, lifetime & recurring commissions, store-credit payouts, affiliate tiers, reports and more.
- * Version:           1.8.13
+ * Version:           1.8.14
  * Author:            Uniczen
  * Author URI:        https://www.uniczen.com
  * Update URI:        https://github.com/ybt6118/woocommerce-smart-affiliate-manager
@@ -37,7 +37,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Core plugin constants.
  */
-define( 'WSAM_VERSION', '1.8.13' );
+define( 'WSAM_VERSION', '1.8.14' );
 define( 'WSAM_PLUGIN_FILE', __FILE__ );
 define( 'WSAM_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'WSAM_PLUGIN_URL', plugin_dir_url( __FILE__ ) );

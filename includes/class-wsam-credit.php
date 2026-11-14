@@ -1013,10 +1013,10 @@ class WSAM_Credit {
 			 * not silently switch them off.
 			 */
 			$exempt_source = in_array( $referral->referral_source, array( 'lifetime', 'recurring' ), true );
-			// An upline bonus follows the seller's referral on the same order.
-			if ( WSAM_Upline::is_upline_referral( $referral ) ) {
+			// A bonus row (e.g. upline commission) follows the seller's referral on the same order.
+			if ( WSAM_Referral::is_bonus_referral( $referral ) ) {
 				foreach ( $referrals as $seller_ref ) {
-					if ( ! WSAM_Upline::is_upline_referral( $seller_ref ) ) {
+					if ( ! WSAM_Referral::is_bonus_referral( $seller_ref ) ) {
 						$exempt_source = in_array( $seller_ref->referral_source, array( 'lifetime', 'recurring' ), true );
 						break;
 					}

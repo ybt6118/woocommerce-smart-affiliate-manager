@@ -78,40 +78,14 @@ $hide_bank       = $credit_reward && $settings->is_enabled( 'credit_hide_bank_fi
 		</div>
 
 		<?php
-		$wsam_team_mod   = isset( $upline_module ) ? $upline_module : new WSAM_Upline();
-		$wsam_team_rate  = $wsam_team_mod->rate();
-		$wsam_team       = $wsam_team_mod->get_downlines( (int) $affiliate->id );
+		/**
+		 * Print extra dashboard sections after the stats (used by add-ons).
+		 *
+		 * @since 1.8.14
+		 * @param object $affiliate Affiliate row.
+		 */
+		do_action( 'wsam_portal_dashboard_after_stats', $affiliate );
 		?>
-		<?php if ( WSAM_Upline::is_available() && ( $wsam_team_rate > 0 || $wsam_team ) ) : ?>
-			<h4><?php esc_html_e( 'My Team', 'woocommerce-smart-affiliate-manager' ); ?></h4>
-			<?php if ( $wsam_team_rate > 0 ) : ?>
-				<p><?php
-				printf(
-					/* translators: %s: percentage. */
-					esc_html__( 'Invite others to join as affiliates using your referral link. You earn %s%% of the order amount on every sale your team members make.', 'woocommerce-smart-affiliate-manager' ),
-					esc_html( wc_format_localized_decimal( $wsam_team_rate ) )
-				);
-				?></p>
-			<?php endif; ?>
-			<div class="wsam-stats">
-				<div class="wsam-stat"><span><?php echo (int) count( $wsam_team ); ?></span><?php esc_html_e( 'Team members', 'woocommerce-smart-affiliate-manager' ); ?></div>
-				<div class="wsam-stat"><span><?php echo wp_kses_post( wc_price( $wsam_team_mod->sum_bonus( (int) $affiliate->id ) ) ); ?></span><?php esc_html_e( 'Team commission earned', 'woocommerce-smart-affiliate-manager' ); ?></div>
-			</div>
-			<?php if ( $wsam_team ) : ?>
-				<table class="wsam-table">
-					<thead><tr><th><?php esc_html_e( 'Team member', 'woocommerce-smart-affiliate-manager' ); ?></th><th><?php esc_html_e( 'Status', 'woocommerce-smart-affiliate-manager' ); ?></th><th><?php esc_html_e( 'Joined', 'woocommerce-smart-affiliate-manager' ); ?></th></tr></thead>
-					<tbody>
-					<?php foreach ( $wsam_team as $wsam_member ) : ?>
-						<tr>
-							<td><?php echo esc_html( WSAM_Upline::display_name( $wsam_member ) ); ?></td>
-							<td><?php echo esc_html( ucfirst( $wsam_member->status ) ); ?></td>
-							<td><?php echo esc_html( mysql2date( get_option( 'date_format' ), $wsam_member->created_at ) ); ?></td>
-						</tr>
-					<?php endforeach; ?>
-					</tbody>
-				</table>
-			<?php endif; ?>
-		<?php endif; ?>
 
 		<h4><?php esc_html_e( 'Top Performing Links', 'woocommerce-smart-affiliate-manager' ); ?></h4>
 		<table class="wsam-table">
