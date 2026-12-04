@@ -1,0 +1,1057 @@
+# Copyright (C) 2026 Your Company
+# This file is distributed under the GPL-2.0-or-later license.
+msgid ""
+msgstr ""
+"Project-Id-Version: WooCommerce Smart Affiliate Manager 1.7.0\n"
+"Report-Msgid-Bugs-To: https://example.com/support\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Domain: woocommerce-smart-affiliate-manager\n"
+
+#. Plugin Name
+msgid "WooCommerce Smart Affiliate Manager"
+msgstr ""
+
+msgid "Affiliates"
+msgstr ""
+
+msgid "Referrals"
+msgstr ""
+
+msgid "Links"
+msgstr ""
+
+msgid "Payouts"
+msgstr ""
+
+msgid "Settings"
+msgstr ""
+
+msgid "Become an Affiliate"
+msgstr ""
+
+msgid "Affiliate Link Discount"
+msgstr ""
+
+#. Share & Earn (customer referrals) — added in 1.5.0
+msgid "WhatsApp"
+msgstr ""
+
+msgid "Email"
+msgstr ""
+
+msgid "Copy link"
+msgstr ""
+
+msgid "Share & Earn"
+msgstr ""
+
+msgid "Share this product with friends and earn %s commission on every successful purchase made through your link."
+msgstr ""
+
+msgid "Share this product with friends and earn %s%% commission on every successful purchase made through your link."
+msgstr ""
+
+msgid "Customer Sharers"
+msgstr ""
+
+msgid "Please log in to your account first."
+msgstr ""
+
+msgid "Your affiliate account is %s, so sharing is paused. Please contact the store."
+msgstr ""
+
+msgid "We could not find your account."
+msgstr ""
+
+msgid "Setting up your sharing account — please try again in a moment."
+msgstr ""
+
+msgid "Auto-enrolled via Share & Earn (customer sharing)."
+msgstr ""
+
+msgid "We could not activate sharing right now. Please try again."
+msgstr ""
+
+msgid "Hi! I thought you might like {product_name} at {store_name}: {link}"
+msgstr ""
+
+msgid "Working…"
+msgstr ""
+
+msgid "Link copied!"
+msgstr ""
+
+msgid "Press Ctrl/Cmd + C to copy the selected link."
+msgstr ""
+
+msgid "Something went wrong. Please try again."
+msgstr ""
+
+msgid "Sending…"
+msgstr ""
+
+msgid "Please enter at least one email address."
+msgstr ""
+
+msgid "Please log in to your account to share and earn."
+msgstr ""
+
+msgid "Sharing is currently unavailable."
+msgstr ""
+
+msgid "That product could not be found."
+msgstr ""
+
+msgid "You have created a lot of share links today. Please try again tomorrow."
+msgstr ""
+
+msgid "Your share link is ready. Every purchase made through it earns you commission."
+msgstr ""
+
+msgid "That sharing channel is not enabled."
+msgstr ""
+
+msgid "Email sharing is not enabled."
+msgstr ""
+
+msgid "Please enter at least one valid email address (other than your own)."
+msgstr ""
+
+msgid "You have reached the daily limit of %d share emails. Please try again tomorrow."
+msgstr ""
+
+msgid "The email could not be sent. Please try another channel."
+msgstr ""
+
+msgid "%1$s thought you would like %2$s"
+msgstr ""
+
+msgid "%1$s shared this with you from %2$s."
+msgstr ""
+
+msgid "View product"
+msgstr ""
+
+msgid "Or copy this link:"
+msgstr ""
+
+msgid "Sent via the %s share feature. You received this because a customer chose to share this product with you."
+msgstr ""
+
+msgid "You do not have permission to view this page."
+msgstr ""
+
+msgid "Sent to %d recipient. You earn commission on any purchase made through your link."
+msgid_plural "Sent to %d recipients. You earn commission on any purchase made through your link."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Log in to share &amp; earn"
+msgstr ""
+
+msgid "A free store account is all you need."
+msgstr ""
+
+msgid "Your affiliate account is not approved yet, so sharing is paused. Please contact the store."
+msgstr ""
+
+msgid "Get my share link"
+msgstr ""
+
+msgid "Your share link"
+msgstr ""
+
+msgid "Send to (separate several addresses with commas)"
+msgstr ""
+
+msgid "Add a personal note (optional)"
+msgstr ""
+
+msgid "Send email"
+msgstr ""
+
+msgid "Track your earnings"
+msgstr ""
+
+msgid "Programme terms"
+msgstr ""
+
+msgid "My Shares"
+msgstr ""
+
+msgid "Every product you share creates a personal tracking link. When someone buys through it, the commission is credited to you and appears under Reports."
+msgstr ""
+
+msgid "Total shares"
+msgstr ""
+
+msgid "Date"
+msgstr ""
+
+msgid "Product"
+msgstr ""
+
+msgid "Channel"
+msgstr ""
+
+msgid "Link"
+msgstr ""
+
+msgid "Store-wide"
+msgstr ""
+
+msgid "Copy"
+msgstr ""
+
+msgid "You have not shared any products yet. Open any product page and use the Share &amp; Earn box."
+msgstr ""
+
+msgid "Share &amp; Earn"
+msgstr ""
+
+msgid "Share &amp; Earn is currently switched off."
+msgstr ""
+
+msgid "Enable it in Settings"
+msgstr ""
+
+msgid "Customers who share a product link by WhatsApp, email or copy are auto-enrolled as approved affiliates in a dedicated group and earn commission on purchases made through their link. Their referrals, commissions and payouts appear on the normal Referrals and Payouts screens."
+msgstr ""
+
+msgid "At a glance"
+msgstr ""
+
+msgid "Enrolled customer sharers"
+msgstr ""
+
+msgid "Manage group"
+msgstr ""
+
+msgid "Commission rate for sharers"
+msgstr ""
+
+msgid "Referrals from sharers"
+msgstr ""
+
+msgid "Commission earned by sharers"
+msgstr ""
+
+msgid "Most shared products"
+msgstr ""
+
+msgid "Shares"
+msgstr ""
+
+msgid "No shares recorded yet."
+msgstr ""
+
+msgid "Recent shares"
+msgstr ""
+
+msgid "Customer"
+msgstr ""
+
+msgid "Recipients"
+msgstr ""
+
+msgid "Unknown"
+msgstr ""
+
+msgid "Enable"
+msgstr ""
+
+msgid "Smart Affiliate Settings"
+msgstr ""
+
+msgid "Settings saved."
+msgstr ""
+
+msgid "General"
+msgstr ""
+
+msgid "Affiliate program"
+msgstr ""
+
+msgid "Cookie duration (days)"
+msgstr ""
+
+msgid "Default commission type"
+msgstr ""
+
+msgid "Percentage"
+msgstr ""
+
+msgid "Fixed"
+msgstr ""
+
+msgid "Default commission rate"
+msgstr ""
+
+msgid "Referral URL parameter"
+msgstr ""
+
+msgid "Attribution rule"
+msgstr ""
+
+msgid "Last touch wins"
+msgstr ""
+
+msgid "First touch wins"
+msgstr ""
+
+msgid "Cookie overrides coupon"
+msgstr ""
+
+msgid "Coupon overrides cookie"
+msgstr ""
+
+msgid "Auto-approve affiliates"
+msgstr ""
+
+msgid "Auto-approve referrals"
+msgstr ""
+
+msgid "Allow product-specific links"
+msgstr ""
+
+msgid "Allow category-specific links"
+msgstr ""
+
+msgid "Allow custom per-link slugs"
+msgstr ""
+
+msgid "Allow affiliates to set their own referral slug"
+msgstr ""
+
+msgid "Max links per affiliate (0 = unlimited)"
+msgstr ""
+
+msgid "Require admin approval for links"
+msgstr ""
+
+msgid "Include child categories"
+msgstr ""
+
+msgid "Link expiry (days, 0 = never)"
+msgstr ""
+
+msgid "Discounts"
+msgstr ""
+
+msgid "Enable affiliate discount links"
+msgstr ""
+
+msgid "Max percentage discount"
+msgstr ""
+
+msgid "Max fixed discount"
+msgstr ""
+
+msgid "Discount expiry (days, 0 = never)"
+msgstr ""
+
+msgid "Max usage per link (0 = unlimited)"
+msgstr ""
+
+msgid "Minimum product price for discount"
+msgstr ""
+
+msgid "Allow combining with WooCommerce coupons"
+msgstr ""
+
+msgid "Discount reduces affiliate commission"
+msgstr ""
+
+msgid "Excluded product IDs"
+msgstr ""
+
+msgid "Excluded category IDs"
+msgstr ""
+
+msgid "Commission"
+msgstr ""
+
+msgid "Commission basis"
+msgstr ""
+
+msgid "Subtotal after discount"
+msgstr ""
+
+msgid "Subtotal before discount"
+msgstr ""
+
+msgid "Include tax in commission base"
+msgstr ""
+
+msgid "Include shipping in commission base (store-wide only)"
+msgstr ""
+
+msgid "Share &amp; Earn (Customer Referrals)"
+msgstr ""
+
+msgid "Lets any logged-in store customer share a product by WhatsApp, email or a copied link and earn commission when someone buys through their link. Sharers are auto-enrolled as approved affiliates inside a dedicated group, so their commission rate stays separate from your regular affiliates."
+msgstr ""
+
+msgid "Enable Share &amp; Earn"
+msgstr ""
+
+msgid "Show the share box on product pages"
+msgstr ""
+
+msgid "Sharing channels"
+msgstr ""
+
+msgid "Sharer commission type"
+msgstr ""
+
+msgid "Sharer commission rate"
+msgstr ""
+
+msgid "Affiliate group name for sharers"
+msgstr ""
+
+msgid "Max email recipients per send"
+msgstr ""
+
+msgid "Max share emails per customer per day (0 = unlimited)"
+msgstr ""
+
+msgid "Box heading (blank = \"Share &amp; Earn\")"
+msgstr ""
+
+msgid "Programme terms URL (optional)"
+msgstr ""
+
+msgid "Box intro text"
+msgstr ""
+
+msgid "Blank uses an automatic sentence that states the current commission rate."
+msgstr ""
+
+msgid "Share message template"
+msgstr ""
+
+msgid "Used for WhatsApp. Placeholders: {product_name}, {product_price}, {store_name}, {link}"
+msgstr ""
+
+msgid "Share email subject"
+msgstr ""
+
+msgid "Placeholders: {sender}, {product_name}, {store_name}"
+msgstr ""
+
+msgid "Share email intro"
+msgstr ""
+
+msgid "Place the share box anywhere with the shortcode %s. Customers cannot email a share to their own address, and the self-referral check below blocks commission when the order is placed on their own account or with an email matching their account or payout address. An order placed with a completely different account and email cannot be detected automatically, so review flagged referrals before approving."
+msgstr ""
+
+msgid "Minimum payout amount"
+msgstr ""
+
+msgid "Payout instructions"
+msgstr ""
+
+msgid "Emails"
+msgstr ""
+
+msgid "Admin notification emails"
+msgstr ""
+
+msgid "Affiliate notification emails"
+msgstr ""
+
+msgid "Admin email recipient (blank = site admin)"
+msgstr ""
+
+msgid "Privacy & Fraud"
+msgstr ""
+
+msgid "Hash IP addresses (recommended)"
+msgstr ""
+
+msgid "Data retention (days, 0 = forever)"
+msgstr ""
+
+msgid "Allow self-referrals"
+msgstr ""
+
+msgid "Delete all plugin data on uninstall"
+msgstr ""
+
+msgid "Save Settings"
+msgstr ""
+
+#. Store credit — added in 1.6.0
+msgid "Reward"
+msgstr ""
+
+msgid "Returned"
+msgstr ""
+
+msgid "Added by store"
+msgstr ""
+
+msgid "Spent"
+msgstr ""
+
+msgid "Reversed"
+msgstr ""
+
+msgid "Expired"
+msgstr ""
+
+msgid "Deducted by store"
+msgstr ""
+
+msgid "Store credit"
+msgstr ""
+
+msgid "Expired credit from entry #%d."
+msgstr ""
+
+msgid "Share & Earn reward for order %s."
+msgstr ""
+
+msgid "WSAM: %1$s store credit granted to %2$s for this referral."
+msgstr ""
+
+msgid "Reward reversed after the order was refunded or cancelled. %s had already been spent and cannot be reclaimed."
+msgstr ""
+
+msgid "Reward reversed after the order was refunded or cancelled."
+msgstr ""
+
+msgid "WSAM: Store-credit reward reversed. %1$s reclaimed, %2$s already spent."
+msgstr ""
+
+msgid "You earned %1$s in credit at %2$s"
+msgstr ""
+
+msgid "Hi %1$s, someone bought through a product you shared — %2$s has been added to your account."
+msgstr ""
+
+msgid "Your available %1$s balance is %2$s."
+msgstr ""
+
+msgid "Use it before %s."
+msgstr ""
+
+msgid "Start shopping"
+msgstr ""
+
+msgid "Remove"
+msgstr ""
+
+msgid "Apply to this order"
+msgstr ""
+
+msgid "Something went wrong. Please reload and try again."
+msgstr ""
+
+msgid "Store credit is unavailable."
+msgstr ""
+
+msgid "Your session has expired. Please reload the page."
+msgstr ""
+
+msgid "Spent on order %s."
+msgstr ""
+
+msgid "WSAM: %1$s store credit was applied at checkout but only %2$s was available, so the order total has been corrected. Please review the payment taken."
+msgstr ""
+
+msgid "Credit returned after order %s was refunded or cancelled."
+msgstr ""
+
+msgid "WSAM: %s store credit returned to the customer."
+msgstr ""
+
+msgid "Credit released after payment failed for order %s."
+msgstr ""
+
+msgid "WSAM: payment failed — %s store credit returned and removed from this order. The customer can re-apply it at the cart."
+msgstr ""
+
+msgid "%s more clearing"
+msgstr ""
+
+msgid "Earliest expiry: %s"
+msgstr ""
+
+msgid "You have %1$s of %2$s to spend on your next order."
+msgstr ""
+
+msgid "Store Credit"
+msgstr ""
+
+msgid "Permission denied."
+msgstr ""
+
+msgid "Credit added by the store."
+msgstr ""
+
+msgid "Credit deducted by the store."
+msgstr ""
+
+msgid "Share & Earn reward released after review."
+msgstr ""
+
+msgid "It becomes available to spend in %d day, once the sale has settled."
+msgid_plural "It becomes available to spend in %d days, once the sale has settled."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Credit added."
+msgstr ""
+
+msgid "Credit deducted."
+msgstr ""
+
+msgid "Credit deducted, but the balance was smaller than the amount you entered — only what was available has been removed."
+msgstr ""
+
+msgid "Reward released to the customer."
+msgstr ""
+
+msgid "Referral rejected. No credit was granted."
+msgstr ""
+
+msgid "Nothing was deducted — that customer has no credit left to take."
+msgstr ""
+
+msgid "That action could not be completed. Please check your input and try again."
+msgstr ""
+
+msgid "Sharers are currently rewarded in cash commission, not store credit."
+msgstr ""
+
+msgid "Change this in Settings"
+msgstr ""
+
+msgid "Credit is granted automatically when a referred order is completed, becomes spendable after %1$d day(s), and expires %2$d day(s) later. It is drawn down when the customer applies it at checkout, always spending the credit closest to expiry first. Every line below is a permanent ledger entry."
+msgstr ""
+
+msgid "Waiting for your review"
+msgstr ""
+
+msgid "These referrals were flagged as possibly suspicious, so no credit was granted automatically. Release the reward if the sale looks genuine."
+msgstr ""
+
+msgid "Sharer"
+msgstr ""
+
+msgid "Order"
+msgstr ""
+
+msgid "Action"
+msgstr ""
+
+msgid "Release reward"
+msgstr ""
+
+msgid "Reject"
+msgstr ""
+
+msgid "Credits granted — overall"
+msgstr ""
+
+msgid "Share &amp; Earn rewards granted"
+msgstr ""
+
+msgid "Added by the store (manual)"
+msgstr ""
+
+msgid "Returned after refunds / failed payments"
+msgstr ""
+
+msgid "Total added"
+msgstr ""
+
+msgid "Spent by customers"
+msgstr ""
+
+msgid "Reversed (refunded / cancelled referrals)"
+msgstr ""
+
+msgid "Expired unused"
+msgstr ""
+
+msgid "Deducted by the store (manual)"
+msgstr ""
+
+msgid "Outstanding liability"
+msgstr ""
+
+msgid "— of which spendable now"
+msgstr ""
+
+msgid "— of which still clearing"
+msgstr ""
+
+msgid "Customers with credit history"
+msgstr ""
+
+msgid "Ledger check: additions minus deductions is %1$s but the outstanding lots total %2$s. Please export the ledger and review."
+msgstr ""
+
+msgid "%s of credit has passed its expiry date and will be written off at the next daily cleanup. It is already excluded from customer balances."
+msgstr ""
+
+msgid "Export ledger CSV"
+msgstr ""
+
+msgid "By customer"
+msgstr ""
+
+msgid "Rewards"
+msgstr ""
+
+msgid "Other additions"
+msgstr ""
+
+msgid "Deducted"
+msgstr ""
+
+msgid "Spendable"
+msgstr ""
+
+msgid "Clearing"
+msgstr ""
+
+msgid "Last activity"
+msgstr ""
+
+msgid "No store credit has been granted yet."
+msgstr ""
+
+msgid "Recent ledger entries"
+msgstr ""
+
+msgid "Type"
+msgstr ""
+
+msgid "Amount"
+msgstr ""
+
+msgid "Unspent"
+msgstr ""
+
+msgid "Available from"
+msgstr ""
+
+msgid "Expires"
+msgstr ""
+
+msgid "Note"
+msgstr ""
+
+msgid "Nothing here yet."
+msgstr ""
+
+msgid "Manual adjustment"
+msgstr ""
+
+msgid "— Select a customer —"
+msgstr ""
+
+msgid "The 200 most recent users are listed."
+msgstr ""
+
+msgid "Positive adds credit (spendable at once, no hold). Negative deducts it, taking the credit closest to expiry first."
+msgstr ""
+
+msgid "Goodwill gesture"
+msgstr ""
+
+msgid "Apply adjustment"
+msgstr ""
+
+msgid "%s is still clearing and will become spendable shortly."
+msgstr ""
+
+msgid "Use it before %s — it comes off your total at checkout."
+msgstr ""
+
+msgid "Apply it to your total at checkout."
+msgstr ""
+
+msgid "Every product you share creates a personal tracking link. When someone buys through it, your reward is added to your store credit once the order is completed — there is no cash payout."
+msgstr ""
+
+msgid "%s history"
+msgstr ""
+
+msgid "Remaining"
+msgstr ""
+
+msgid "Details"
+msgstr ""
+
+msgid "Clearing until %s"
+msgstr ""
+
+msgid "No credit activity yet."
+msgstr ""
+
+msgid "Overview"
+msgstr ""
+
+msgid "Reports"
+msgstr ""
+
+msgid "Marketing"
+msgstr ""
+
+msgid "Profile"
+msgstr ""
+
+msgid "Your referral link"
+msgstr ""
+
+msgid "Your code:"
+msgstr ""
+
+msgid "Custom slug:"
+msgstr ""
+
+msgid "Clicks"
+msgstr ""
+
+msgid "Conversion"
+msgstr ""
+
+msgid "Awaiting completion"
+msgstr ""
+
+msgid "Total earned"
+msgstr ""
+
+msgid "Pending"
+msgstr ""
+
+msgid "Approved"
+msgstr ""
+
+msgid "Paid"
+msgstr ""
+
+msgid "Top Performing Links"
+msgstr ""
+
+msgid "Slug"
+msgstr ""
+
+msgid "Conversions"
+msgstr ""
+
+msgid "No link activity yet."
+msgstr ""
+
+msgid "Marketing Assets"
+msgstr ""
+
+msgid "No marketing assets are available yet."
+msgstr ""
+
+msgid "My Details"
+msgstr ""
+
+msgid "Payment Details"
+msgstr ""
+
+msgid "Your rewards are paid as %s, added automatically once a referred order is completed and applied to your total at checkout — so no bank or PayPal details are needed."
+msgstr ""
+
+msgid "Custom referral slug"
+msgstr ""
+
+msgid "Personalize your referral link, e.g. ?ref=your-name. Letters, numbers and dashes only. Leave blank to use your code."
+msgstr ""
+
+msgid "Payment email (PayPal)"
+msgstr ""
+
+msgid "Bank name"
+msgstr ""
+
+msgid "Bank account name"
+msgstr ""
+
+msgid "Bank account number"
+msgstr ""
+
+msgid "Save Details"
+msgstr ""
+
+msgid "Reward sharers with"
+msgstr ""
+
+msgid "Store credit (no cash payouts)"
+msgstr ""
+
+msgid "Cash commission (normal affiliate payouts)"
+msgstr ""
+
+msgid "With store credit, a sharer's reward is added to their spendable balance when the referred order is completed, and they are excluded from payout batches entirely. Your regular affiliates are unaffected either way."
+msgstr ""
+
+msgid "Controls the credit balance sharers earn and spend. See totals and the full ledger on the %s screen."
+msgstr ""
+
+msgid "Let customers spend credit at checkout"
+msgstr ""
+
+msgid "Hold new rewards for (days, 0 = spendable at once)"
+msgstr ""
+
+msgid "Credit expires after (days, 0 = never)"
+msgstr ""
+
+msgid "Label shown to customers (blank = \"Store credit\")"
+msgstr ""
+
+msgid "Hide bank / PayPal fields from credit-only sharers"
+msgstr ""
+
+msgid "Credit is applied at the cart and checkout as a reduction of the order total, capped at the items subtotal. Add %s to any page to show a customer their balance. Expiry applies from the moment each reward is granted; changing the window only affects new rewards."
+msgstr ""
+
+msgid "Share this product with friends and earn %1$s in %2$s every time someone buys through your link."
+msgstr ""
+
+msgid "Share this product with friends and earn %1$s%% of every purchase made through your link as %2$s to spend here."
+msgstr ""
+
+msgid "Your share link is ready. Every purchase made through it earns you store credit."
+msgstr ""
+
+msgid "Sent to %d recipient. You earn credit on any purchase made through your link."
+msgid_plural "Sent to %d recipients. You earn credit on any purchase made through your link."
+msgstr[0] ""
+msgstr[1] ""
+
+#. My Account store credit tab — added in 1.6.1
+msgid "A further %1$s of %2$s is clearing and will be available shortly."
+msgstr ""
+
+msgid "View details"
+msgstr ""
+
+msgid "Available to spend"
+msgstr ""
+
+msgid "Still clearing"
+msgstr ""
+
+msgid "Earliest expiry"
+msgstr ""
+
+msgid "Your credit is applied at the cart or checkout — look for the row under the order total and choose \"Apply to this order\". You can use part of it and keep the rest for next time."
+msgstr ""
+
+msgid "Your reward is clearing. Once the order it came from has settled, the amount above becomes available to spend at checkout."
+msgstr ""
+
+msgid "You have no credit yet. Share a product you like — when someone buys through your link, your reward is added here."
+msgstr ""
+
+msgid "History"
+msgstr ""
+
+msgid "Activity"
+msgstr ""
+
+msgid "Status"
+msgstr ""
+
+msgid "Fully used"
+msgstr ""
+
+msgid "Use before %s"
+msgstr ""
+msgid "You have %1$s of %2$s on your account."
+msgstr ""
+
+msgid "Your balance is on record. Spending credit at checkout is currently switched off — please contact us to use it."
+msgstr ""
+
+msgid "Previous"
+msgstr ""
+
+msgid "Page %1$d of %2$d (%3$d entries)"
+msgstr ""
+
+msgid "Next"
+msgstr ""
+
+msgid "%1$s more available from %2$s"
+msgstr ""
+
+msgid "%s still clearing"
+msgstr ""
+
+msgid "Your preference was saved."
+msgstr ""
+
+msgid "Your credit comes off your next order automatically — you will see it in the totals at the cart and checkout. If it is more than the order is worth, only what is needed is used and the rest stays here."
+msgstr ""
+
+msgid "Use my credit automatically on my next order"
+msgstr ""
+
+msgid "Save preference"
+msgstr ""
+
+msgid "Apply credit automatically at the cart"
+msgstr ""
+
+msgid "Credit is applied at the cart and checkout as a reduction of the order total, capped at what is owed. Leave \"Apply credit automatically\" on if you use the block-based cart or checkout — those templates have no place for an Apply button, so automatic is the only way credit can be spent there. Customers see their balance in My Account > Store credit, and %s shows it on any page. Expiry runs from the moment each reward is granted; changing the window only affects new rewards."
+msgstr ""
+
+#. First-purchase rule — added in 1.7.0
+msgid "WSAM: no Share & Earn reward for %s — this buyer has purchased here before, and rewards are limited to first-time customers."
+msgstr ""
+
+msgid "Rewards apply to purchases by people who are new to the store."
+msgstr ""
+
+msgid "Reward new customers only"
+msgstr ""
+
+msgid "Only pay the sharer when their link brings in a first-time customer. A buyer counts as returning if they have any earlier order in a paid state under the same account or the same billing email, so ordering as a guest does not reset it. Repeat purchases still record a referral, visible on the Referrals screen and marked rejected with the reason noted on the order. Applies to store-credit rewards; lifetime and recurring commissions are exempt."
+msgstr ""
+
+msgid "Hold new rewards for (days, 0 = spendable immediately)"
+msgstr ""
+
+msgid "That buyer has ordered here before, so no reward was granted — rewards are limited to first-time customers. The referral has been rejected."
+msgstr ""
+
+msgid "Credit is granted automatically when a referred order is completed, becomes spendable after %1$d day(s), and expires %2$d day(s) later."
+msgstr ""
+
+msgid "Credit is granted and becomes spendable the moment a referred order is completed, and expires %d day(s) later."
+msgstr ""
+
+msgid "It is drawn down when the customer spends it, always using the credit closest to expiry first. Every line below is a permanent ledger entry."
+msgstr ""
+
+msgid "Rewards are limited to purchases by first-time customers."
+msgstr ""
+
+msgid "Rewards are held for %d day(s) before customers can spend them. Set \"Hold new rewards for\" to 0 in Settings to make them spendable the moment a referred order completes."
+msgstr ""
+
+msgid "Open Settings"
+msgstr ""
+
+msgid "Every product you share creates a personal tracking link. When someone buys through it, your reward is added to your store credit as soon as the order is completed — there is no cash payout."
+msgstr ""
+
+msgid "Rewards are for bringing in new customers, so purchases by people who have bought here before do not earn credit."
+msgstr ""

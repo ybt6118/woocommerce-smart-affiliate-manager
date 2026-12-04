@@ -1,0 +1,33 @@
+/* WooCommerce Smart Affiliate Manager - admin styles */
+.wsam-wrap .wsam-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; margin: 18px 0; }
+.wsam-card { background: #fff; border: 1px solid #dcdcde; border-radius: 8px; padding: 16px; }
+.wsam-card-label { display: block; color: #646970; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+.wsam-card-value { display: block; font-size: 24px; font-weight: 700; margin-top: 6px; color: #1d2327; }
+
+.wsam-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 20px 0; }
+.wsam-col h2 { margin-top: 0; }
+
+.wsam-add-affiliate { background: #fff; border: 1px solid #dcdcde; border-radius: 8px; padding: 16px 20px; margin: 18px 0; }
+.wsam-report-filters { margin: 16px 0; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+
+@media (max-width: 782px) {
+	.wsam-columns { grid-template-columns: 1fr; }
+}
+
+/* 1.8.7 — Reports: customers per affiliate */
+.wsam-customers summary { cursor: pointer; color: #2271b1; }
+.wsam-customers-table { margin-top: 6px; border-collapse: collapse; }
+.wsam-customers-table td { padding: 2px 16px 2px 0; border: 0; font-size: 13px; vertical-align: top; }
+.wsam-customers-table th { padding: 2px 16px 4px 0; border: 0; font-size: 12px; font-weight: 600; text-align: left; color: #646970; }
+.wsam-customers-table .wsam-customers-orders { white-space: nowrap; }
+
+/* Affiliate details view (1.8.15) */
+.wsam-affiliate-view .wsam-view-status { font-size: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.wsam-view-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 18px; margin-top: 10px; }
+.wsam-view-box { background: #fff; border: 1px solid #dcdcde; border-radius: 8px; padding: 4px 16px 16px; }
+.wsam-view-box h2 { font-size: 15px; margin: 14px 0 10px; }
+.wsam-view-box table.widefat { border: 0; box-shadow: none; }
+.wsam-view-box table.widefat th { width: 42%; font-weight: 600; color: #50575e; }
+.wsam-view-box table.widefat td { word-break: break-word; }
+.wsam-view-notes { white-space: normal; color: #1d2327; }
+.wp-list-table .column-details { width: 110px; }
