@@ -54,13 +54,18 @@ class WSAM_Reports {
 	 * @since 1.17.0
 	 * @param string $date_from Y-m-d.
 	 * @param string $date_to   Y-m-d.
+	 * @param int    $affiliate_id Optional: only this affiliate.
 	 * @return float
 	 */
-	public function total_sales( $date_from = '', $date_to = '' ) {
+	public function total_sales( $date_from = '', $date_to = '', $affiliate_id = 0 ) {
 		global $wpdb;
 		$table  = WSAM_Database::referrals();
 		$where  = "WHERE status <> 'rejected'";
 		$params = array();
+		if ( $affiliate_id ) {
+			$where   .= ' AND affiliate_id = %d';
+			$params[] = absint( $affiliate_id );
+		}
 		if ( $date_from ) {
 			$where   .= ' AND created_at >= %s';
 			$params[] = $date_from . ' 00:00:00';
@@ -100,23 +105,59 @@ class WSAM_Reports {
 	/**
 	 * Top affiliates by approved commission.
 	 *
-	 * @param int $limit Number of rows.
+	 * @param int $limit        Number of rows.
+	 * @param int $affiliate_id Optional: only this affiliate (since 1.18.0).
 	 * @return array
 	 */
-	public function top_affiliates( $limit = 5 ) {
+	public function top_affiliates( $limit = 5, $affiliate_id = 0 ) {
 		global $wpdb;
-		$ref = WSAM_Database::referrals();
-		$aff = WSAM_Database::affiliates();
-		$sql = $wpdb->prepare(
+		$ref    = WSAM_Database::referrals();
+		$aff    = WSAM_Database::affiliates();
+		$where  = '';
+		$params = array();
+		if ( $affiliate_id ) {
+			$where    = 'WHERE a.id = %d';
+			$params[] = absint( $affiliate_id );
+		}
+		$params[] = absint( $limit );
+		$sql      = $wpdb->prepare(
 			"SELECT a.id, a.user_id, a.affiliate_code, a.payment_email, COALESCE(SUM(r.commission_amount),0) AS total
 			 FROM {$aff} a
 			 LEFT JOIN {$ref} r ON r.affiliate_id = a.id AND r.status IN ('approved','paid')
+			 {$where}
 			 GROUP BY a.id
 			 ORDER BY total DESC
 			 LIMIT %d",
-			absint( $limit )
+			$params
 		); // phpcs:ignore WordPress.DB.PreparedSQL
 		return $wpdb->get_results( $sql ); // phpcs:ignore WordPress.DB.PreparedSQL
+	}
+
+	/**
+	 * All affiliates for a filter drop-down: id => "Name (CODE)", sorted by name.
+	 *
+	 * @since 1.18.0
+	 * @return array
+	 */
+	public function affiliate_options() {
+		global $wpdb;
+		$aff  = WSAM_Database::affiliates();
+		$rows = $wpdb->get_results( "SELECT id, user_id, affiliate_code, payment_email FROM {$aff}" ); // phpcs:ignore WordPress.DB.PreparedSQL
+		$out  = array();
+		foreach ( (array) $rows as $row ) {
+			$user = $row->user_id ? get_userdata( (int) $row->user_id ) : false;
+			$name = '';
+			if ( $user ) {
+				$name = trim( $user->first_name . ' ' . $user->last_name );
+				$name = '' !== $name ? $name : $user->display_name;
+			}
+			if ( '' === $name ) {
+				$name = '' !== (string) $row->payment_email ? (string) $row->payment_email : '#' . (int) $row->id;
+			}
+			$out[ (int) $row->id ] = '' !== (string) $row->affiliate_code ? $name . ' (' . $row->affiliate_code . ')' : $name;
+		}
+		natcasesort( $out );
+		return $out;
 	}
 
 	/**

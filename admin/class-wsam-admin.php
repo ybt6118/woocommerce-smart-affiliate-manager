@@ -655,6 +655,28 @@ class WSAM_Admin {
 	 * Handle CSV export requests.
 	 */
 	public function handle_csv_export() {
+		// Reports page: "Export selected to CSV" (tick affiliates, since 1.17.0).
+		if ( isset( $_POST['wsam_export_selected'] ) ) {
+			if ( ! current_user_can( self::CAP ) ) {
+				return;
+			}
+			check_admin_referer( 'wsam_export' );
+			$ids = isset( $_POST['affiliate_ids'] ) ? array_values( array_filter( array_map( 'absint', (array) wp_unslash( $_POST['affiliate_ids'] ) ) ) ) : array();
+			if ( ! $ids ) {
+				wp_safe_redirect( admin_url( 'admin.php?page=wsam-reports' ) );
+				exit;
+			}
+			$args = array( 'affiliate_ids' => $ids );
+			if ( ! empty( $_POST['date_from'] ) ) {
+				$args['date_from'] = sanitize_text_field( wp_unslash( $_POST['date_from'] ) );
+			}
+			if ( ! empty( $_POST['date_to'] ) ) {
+				$args['date_to'] = sanitize_text_field( wp_unslash( $_POST['date_to'] ) );
+			}
+			WSAM_CSV::export( 'referrals', $args );
+			return;
+		}
+
 		if ( ! isset( $_GET['wsam_export'] ) ) {
 			return;
 		}
@@ -669,6 +691,9 @@ class WSAM_Admin {
 		}
 		if ( isset( $_GET['date_to'] ) ) {
 			$args['date_to'] = sanitize_text_field( wp_unslash( $_GET['date_to'] ) );
+		}
+		if ( 'referrals' === $type && ! empty( $_GET['affiliate_id'] ) ) {
+			$args['affiliate_ids'] = array( absint( wp_unslash( $_GET['affiliate_id'] ) ) );
 		}
 		if ( in_array( $type, array( 'payouts', 'payouts_xlsx' ), true ) ) {
 			if ( ! empty( $_GET['status'] ) ) {

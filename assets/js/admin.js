@@ -22,6 +22,25 @@
 			});
 		}
 
+		// Reports: tick affiliates and export them.
+		var $exportForm = $('#wsam-affiliate-export');
+		if ($exportForm.length) {
+			var $exportBtn = $('#wsam-export-selected');
+			var $checks = $exportForm.find('.wsam-aff-check');
+			var $all = $('#wsam-aff-check-all');
+			var syncExport = function () {
+				var n = $checks.filter(':checked').length;
+				$exportBtn.prop('disabled', n === 0);
+				$all.prop('checked', n > 0 && n === $checks.length);
+			};
+			$checks.on('change', syncExport);
+			$all.on('change', function () {
+				$checks.prop('checked', this.checked);
+				syncExport();
+			});
+			syncExport();
+		}
+
 		// Confirm destructive bulk actions.
 		$('form').on('submit', function () {
 			var action = $(this).find('select[name="action"]').val();
