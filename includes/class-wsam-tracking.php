@@ -603,16 +603,13 @@ class WSAM_Tracking {
 	 * @param WC_Order_Item_Product $item      Line item.
 	 * @param object                $affiliate Affiliate row.
 	 * @param object|null           $link      Link row.
-	 * @return string '', 'gift', 'tier' or 'link'.
+	 * @return string '', 'gift' or 'link'. Tier exclusions only affect the customer discount, never commission (since 1.19.0).
 	 */
 	private function item_exclusion_reason( $item, $affiliate, $link ) {
 		if ( $item->get_meta( WSAM_Tier_Gift::ORDER_META ) ) {
 			return 'gift';
 		}
 		$product_id = $item->get_variation_id() ? $item->get_variation_id() : $item->get_product_id();
-		if ( ( new WSAM_Affiliate_Groups() )->is_excluded_for_affiliate( $affiliate, $product_id ) ) {
-			return 'tier';
-		}
 		if ( $link && in_array( $link->link_type, array( 'product', 'category' ), true ) && ! $this->is_item_eligible( $product_id, $link ) ) {
 			return 'link';
 		}
@@ -627,7 +624,7 @@ class WSAM_Tracking {
 	 * @param WC_Order    $order     Order.
 	 * @param object      $affiliate Affiliate row.
 	 * @param object|null $link      Link row.
-	 * @return array List of array( name, qty, reason ) where reason is gift|tier|link.
+	 * @return array List of array( name, qty, reason ) where reason is gift|link (older saved lists may also hold tier).
 	 */
 	public function commission_exclusions( $order, $affiliate, $link = null ) {
 		$out = array();
@@ -680,7 +677,7 @@ class WSAM_Tracking {
 			if ( ! $item instanceof WC_Order_Item_Product ) {
 				continue;
 			}
-			// Free tier gifts, tier-excluded products/categories and items outside a
+			// Free tier gifts and items outside a
 			// product/category link never earn commission.
 			if ( '' !== $this->item_exclusion_reason( $item, $affiliate, $link ) ) {
 				continue;

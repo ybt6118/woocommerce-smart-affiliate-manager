@@ -8,7 +8,7 @@ Tested up to: 6.6
 Requires PHP: 7.4
 WC requires at least: 7.0
 WC tested up to: 9.0
-Stable tag: 1.18.0
+Stable tag: 1.20.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Copyright: © 2026 Uniczen Creation Sdn. Bhd. 201501023514 (1148843-X). All rights reserved.
@@ -84,11 +84,11 @@ Only a salted hash of the IP is stored (configurable), never the raw IP.
 
 == Changelog ==
 
-= 1.18.0 =
-* New: the Reports page has an **Affiliate** filter. It limits the cards, the affiliate table and the link table to one affiliate, and "Export Commission CSV" then exports that affiliate's commission.
-* New: tick the affiliates you want in the Affiliate Performance list (or "select all") and click **Export selected to CSV**.
-* New: when you export for one or more affiliates, the CSV starts with an "AFFILIATE BANK DETAILS" table (name, email, code, bank name, account name, account number, and their pending / approved / paid commission totals), then a blank row and the "COMMISSION DETAILS" table. Several affiliates = one bank-details row each, so the file can be used for payment. The export for "All affiliates" with nothing ticked keeps its original layout.
+= 1.20.0 =
 * New: the **Export CSV** button on the Affiliates page now includes each affiliate's bank details (Bank Name, Bank Account Name, Bank Account Number). Account numbers are written so Excel keeps leading zeros.
+* New: the Reports page has an **Affiliate** filter. It limits the cards, the affiliate table and the link table to one affiliate, and "Export Commission CSV" then exports only that affiliate. No bank details are added to this export.
+* Changed: a tier's excluded products and categories now only affect the **customer discount**. Affiliates earn commission on all products in the order (shipping and free tier gifts are still not commissionable). Referrals already recorded are not changed.
+* Removed: the 1.18.0 / 1.19.0 test builds (tick-box bulk export, bank-details block in the commission CSV) are not part of this version.
 
 = 1.17.0 =
 * New: the Reports page has a **Total Sales** card: the order amount (without shipping) of all referred orders in the chosen dates, not counting cancelled or refunded ones.

@@ -20,17 +20,13 @@ class WSAM_CSV {
 	 * @param string $filename Filename.
 	 * @param array  $headers  Column headers.
 	 * @param array  $rows     Array of rows (each an ordered array).
-	 * @param array  $preamble Optional rows written above the header row (since 1.18.0).
 	 */
-	public static function output( $filename, array $headers, array $rows, array $preamble = array() ) {
+	public static function output( $filename, array $headers, array $rows ) {
 		nocache_headers();
 		header( 'Content-Type: text/csv; charset=utf-8' );
 		header( 'Content-Disposition: attachment; filename=' . sanitize_file_name( $filename ) );
 
 		$fh = fopen( 'php://output', 'w' );
-		foreach ( $preamble as $row ) {
-			fputcsv( $fh, $row );
-		}
 		fputcsv( $fh, $headers );
 		foreach ( $rows as $row ) {
 			fputcsv( $fh, $row );
@@ -248,70 +244,17 @@ class WSAM_CSV {
 	/**
 	 * Export referrals.
 	 *
-	 * With `affiliate_ids` (an affiliate chosen in the Reports filter, or
-	 * several ticked in the Reports list) the file starts with an
-	 * "AFFILIATE BANK DETAILS" table, one row per affiliate with their bank
-	 * details and commission totals, followed by a blank row and the
-	 * "COMMISSION DETAILS" table. Without it the file is the plain list.
-	 *
 	 * @param array $args Query args.
 	 */
 	private static function export_referrals( $args ) {
-		$ids = isset( $args['affiliate_ids'] ) ? array_values( array_unique( array_filter( array_map( 'absint', (array) $args['affiliate_ids'] ) ) ) ) : array();
-		unset( $args['affiliate_ids'] );
-
-		$model = new WSAM_Referral();
-		if ( $ids ) {
-			$rows = array();
-			foreach ( $ids as $aid ) {
-				$rows = array_merge( $rows, $model->query( array_merge( array( 'per_page' => 100000 ), $args, array( 'affiliate_id' => $aid ) ) ) );
-			}
-		} else {
-			$rows = $model->query( array_merge( array( 'per_page' => 100000 ), $args ) );
-		}
-
+		$rows      = ( new WSAM_Referral() )->query( array_merge( array( 'per_page' => 100000 ), $args ) );
 		$headers   = array( 'ID', 'Affiliate Name', 'Affiliate Email', 'Order ID', 'Customer Name', 'Billing Phone', 'Source', 'Commission', 'Order Sub-total (excl. shipping)', 'Shipping', 'Order Total', 'Status', 'Created', 'Remark' );
 		$data_rows = array();
-		$totals    = array();
 		foreach ( $rows as $r ) {
 			$amounts     = WSAM_Reports::order_amounts( $r->order_id, (float) $r->order_total );
 			$data_rows[] = array( $r->id, ...self::affiliate_contact( $r->affiliate_id ), $r->order_id, ...self::order_customer( $r->order_id ), $r->referral_source, self::money( $r->commission_amount ), self::money( $amounts['subtotal'] ), self::money( $amounts['shipping'] ), self::money( $amounts['total'] ), $r->status, $r->created_at, self::commission_remark( $r, $amounts['shipping'] ) );
-			$aid = (int) $r->affiliate_id;
-			if ( ! isset( $totals[ $aid ][ $r->status ] ) ) {
-				$totals[ $aid ][ $r->status ] = 0.0;
-			}
-			$totals[ $aid ][ $r->status ] += (float) $r->commission_amount;
 		}
-
-		$preamble = array();
-		$filename = 'wsam-referrals-' . gmdate( 'Ymd' ) . '.csv';
-		if ( $ids ) {
-			$preamble[] = array( 'AFFILIATE BANK DETAILS' );
-			$preamble[] = array( 'Affiliate Name', 'Affiliate Email', 'Affiliate Code', 'Bank Name', 'Bank Account Name', 'Bank Account Number', 'Pending Commission', 'Approved Commission (to pay)', 'Paid Commission' );
-			$codes      = array();
-			foreach ( $ids as $aid ) {
-				$affiliate = ( new WSAM_Affiliate() )->get( $aid );
-				if ( ! $affiliate ) {
-					continue;
-				}
-				$codes[]    = sanitize_file_name( (string) $affiliate->affiliate_code );
-				$account    = $affiliate->bank_account_number;
-				$preamble[] = array(
-					...self::affiliate_contact( $aid ),
-					self::safe_cell( $affiliate->affiliate_code ),
-					self::safe_cell( $affiliate->bank_name ),
-					self::safe_cell( $affiliate->bank_account_name ),
-					self::account_cell( $account ),
-					self::money( isset( $totals[ $aid ]['pending'] ) ? $totals[ $aid ]['pending'] : 0 ),
-					self::money( isset( $totals[ $aid ]['approved'] ) ? $totals[ $aid ]['approved'] : 0 ),
-					self::money( isset( $totals[ $aid ]['paid'] ) ? $totals[ $aid ]['paid'] : 0 ),
-				);
-			}
-			$preamble[] = array( '' );
-			$preamble[] = array( 'COMMISSION DETAILS' );
-			$filename   = 'wsam-commission-' . ( 1 === count( $codes ) ? $codes[0] : 'selected-affiliates' ) . '-' . gmdate( 'Ymd' ) . '.csv';
-		}
-		self::output( $filename, $headers, $data_rows, $preamble );
+		self::output( 'wsam-referrals-' . gmdate( 'Ymd' ) . '.csv', $headers, $data_rows );
 	}
 
 	/**

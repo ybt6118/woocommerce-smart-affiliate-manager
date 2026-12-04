@@ -36,7 +36,6 @@ $aff_options = $reports->affiliate_options();
 		</label>
 		<button type="submit" class="button"><?php esc_html_e( 'Filter', 'woocommerce-smart-affiliate-manager' ); ?></button>
 		<a class="button" href="<?php echo esc_url( wp_nonce_url( add_query_arg( array( 'wsam_export' => 'referrals', 'date_from' => $date_from, 'date_to' => $date_to, 'affiliate_id' => $sel_aff ), admin_url( 'admin.php?page=wsam-reports' ) ), 'wsam_export' ) ); ?>"><?php echo esc_html( $sel_aff ? __( 'Export Commission CSV (this affiliate)', 'woocommerce-smart-affiliate-manager' ) : __( 'Export Commission CSV', 'woocommerce-smart-affiliate-manager' ) ); ?></a>
-	</form>
 
 	<div class="wsam-cards">
 		<div class="wsam-card"><span class="wsam-card-label"><?php esc_html_e( 'Clicks', 'woocommerce-smart-affiliate-manager' ); ?></span><span class="wsam-card-value"><?php echo esc_html( $reports->count_clicks( $sel_aff, $date_from, $date_to ) ); ?></span></div>
@@ -47,18 +46,8 @@ $aff_options = $reports->affiliate_options();
 
 	<h2><?php esc_html_e( 'Affiliate Performance', 'woocommerce-smart-affiliate-manager' ); ?></h2>
 	<p class="description"><?php esc_html_e( 'Commission is calculated on the product amount only. Shipping is shown separately and is never included in commission.', 'woocommerce-smart-affiliate-manager' ); ?></p>
-	<form method="post" id="wsam-affiliate-export" action="<?php echo esc_url( admin_url( 'admin.php?page=wsam-reports' ) ); ?>">
-	<?php wp_nonce_field( 'wsam_export' ); ?>
-	<input type="hidden" name="wsam_export_selected" value="1" />
-	<input type="hidden" name="date_from" value="<?php echo esc_attr( $date_from ); ?>" />
-	<input type="hidden" name="date_to" value="<?php echo esc_attr( $date_to ); ?>" />
-	<p>
-		<button type="submit" class="button button-primary" id="wsam-export-selected" disabled><?php esc_html_e( 'Export selected to CSV', 'woocommerce-smart-affiliate-manager' ); ?></button>
-		<span class="description wsam-selected-count" id="wsam-selected-count"><?php esc_html_e( 'Tick the affiliates you want. Their bank details are put at the top of the file.', 'woocommerce-smart-affiliate-manager' ); ?></span>
-	</p>
 	<table class="widefat striped">
 		<thead><tr>
-			<td class="check-column"><input type="checkbox" id="wsam-aff-check-all" aria-label="<?php esc_attr_e( 'Select all affiliates', 'woocommerce-smart-affiliate-manager' ); ?>" /></td>
 			<th><?php esc_html_e( 'Affiliate', 'woocommerce-smart-affiliate-manager' ); ?></th>
 			<th><?php esc_html_e( 'Customers / Orders', 'woocommerce-smart-affiliate-manager' ); ?></th>
 			<th><?php esc_html_e( 'Order Sub-total (excl. shipping)', 'woocommerce-smart-affiliate-manager' ); ?></th>
@@ -84,7 +73,6 @@ $aff_options = $reports->affiliate_options();
 				}
 				?>
 				<tr>
-					<th scope="row" class="check-column"><input type="checkbox" class="wsam-aff-check" name="affiliate_ids[]" value="<?php echo (int) $a->id; ?>" aria-label="<?php esc_attr_e( 'Select this affiliate', 'woocommerce-smart-affiliate-manager' ); ?>" /></th>
 					<td><?php echo WSAM_Affiliate::admin_label( $a ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped in admin_label(). ?></td>
 					<td class="wsam-customers-cell">
 						<?php
@@ -144,7 +132,7 @@ $aff_options = $reports->affiliate_options();
 				</tr>
 			<?php endforeach; ?>
 		<?php else : ?>
-			<tr><td colspan="6"><?php esc_html_e( 'No data.', 'woocommerce-smart-affiliate-manager' ); ?></td></tr>
+			<tr><td colspan="5"><?php esc_html_e( 'No data.', 'woocommerce-smart-affiliate-manager' ); ?></td></tr>
 		<?php endif; ?>
 		</tbody>
 	</table>

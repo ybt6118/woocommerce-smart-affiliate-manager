@@ -990,7 +990,7 @@ class WSAM_Affiliate_Groups {
 									<option value="<?php echo esc_attr( $wsam_pid ); ?>" selected="selected"><?php echo esc_html( $wsam_p ? wp_strip_all_tags( $wsam_p->get_formatted_name() ) : sprintf( '#%d', $wsam_pid ) ); ?></option>
 								<?php endforeach; ?>
 							</select>
-							<p class="description"><?php esc_html_e( 'Affiliates in this tier earn no commission on these products, and referred customers do not get the tier discount on them. Choosing a variable product excludes all its variations.', 'woocommerce-smart-affiliate-manager' ); ?></p>
+							<p class="description"><?php esc_html_e( 'Referred customers do not get the tier discount on these products. This does not affect commission: affiliates still earn commission on them. Choosing a variable product excludes all its variations.', 'woocommerce-smart-affiliate-manager' ); ?></p>
 						</td>
 					</tr>
 					<tr>
@@ -1003,7 +1003,7 @@ class WSAM_Affiliate_Groups {
 									<?php endforeach; ?>
 								<?php endif; ?>
 							</select>
-							<p class="description"><?php esc_html_e( 'Every product in these categories (including their sub-categories) earns no commission for affiliates in this tier and gets no tier discount. Other tiers are not affected.', 'woocommerce-smart-affiliate-manager' ); ?></p>
+							<p class="description"><?php esc_html_e( 'Referred customers get no tier discount on products in these categories (including their sub-categories). This does not affect commission. Other tiers are not affected.', 'woocommerce-smart-affiliate-manager' ); ?></p>
 						</td>
 					</tr>
 				</table>
