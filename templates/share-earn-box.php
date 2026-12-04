@@ -33,7 +33,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	<?php if ( ! empty( $cash_affiliate ) ) : ?>
 		<p class="wsam-share-intro"><?php esc_html_e( 'You are a registered affiliate, so sales through this link earn your usual affiliate commission, paid out through your affiliate account rather than as store credit.', 'woocommerce-smart-affiliate-manager' ); ?></p>
 	<?php else : ?>
-		<p class="wsam-share-intro"><?php echo esc_html( $module->intro() ); ?></p>
+		<p class="wsam-share-intro"><?php echo esc_html( $module->intro( $product_id ) ); ?></p>
 	<?php endif; ?>
 
 	<?php if ( 'guest' === $status ) : ?>

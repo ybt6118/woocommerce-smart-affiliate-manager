@@ -45,6 +45,7 @@ class WSAM_Affiliates_List_Table extends WP_List_Table {
 			'commission'      => __( 'Commission', 'woocommerce-smart-affiliate-manager' ),
 			'earnings'        => __( 'Approved Earnings', 'woocommerce-smart-affiliate-manager' ),
 			'created_at'      => __( 'Registered', 'woocommerce-smart-affiliate-manager' ),
+			'details'         => __( 'Details', 'woocommerce-smart-affiliate-manager' ),
 		);
 	}
 
@@ -86,7 +87,16 @@ class WSAM_Affiliates_List_Table extends WP_List_Table {
 			$base
 		);
 
+		$view = add_query_arg(
+			array(
+				'action' => 'view',
+				'id'     => $item->id,
+			),
+			$base
+		);
+
 		$actions = array(
+			'view' => sprintf( '<a href="%s">%s</a>', esc_url( $view ), esc_html__( 'View', 'woocommerce-smart-affiliate-manager' ) ),
 			'edit' => sprintf( '<a href="%s">%s</a>', esc_url( $edit ), esc_html__( 'Edit', 'woocommerce-smart-affiliate-manager' ) ),
 		);
 
@@ -104,7 +114,7 @@ class WSAM_Affiliates_List_Table extends WP_List_Table {
 		}
 		$actions['delete'] = $this->action_link( 'delete', $item->id, __( 'Delete', 'woocommerce-smart-affiliate-manager' ), true );
 
-		return sprintf( '<strong>%s</strong> %s', esc_html( $item->affiliate_code ), $this->row_actions( $actions ) );
+		return sprintf( '<strong><a href="%s">%s</a></strong> %s', esc_url( $view ), esc_html( $item->affiliate_code ), $this->row_actions( $actions ) );
 	}
 
 	/**
@@ -160,6 +170,9 @@ class WSAM_Affiliates_List_Table extends WP_List_Table {
 			'suspended' => '#646970',
 		);
 		$color = isset( $colors[ $item->status ] ) ? $colors[ $item->status ] : '#646970';
+		if ( ! in_array( $item->status, WSAM_Affiliate::statuses(), true ) ) {
+			return sprintf( '<span style="color:%s;font-weight:600;">%s</span>', esc_attr( $colors['pending'] ), esc_html__( 'Pending', 'woocommerce-smart-affiliate-manager' ) );
+		}
 		return sprintf( '<span style="color:%s;font-weight:600;">%s</span>', esc_attr( $color ), esc_html( ucfirst( $item->status ) ) );
 	}
 
@@ -199,6 +212,28 @@ class WSAM_Affiliates_List_Table extends WP_List_Table {
 	protected function column_earnings( $item ) {
 		$sum = ( new WSAM_Referral() )->sum_commission( $item->id, 'approved' );
 		return wp_kses_post( wc_price( $sum ) );
+	}
+
+	/**
+	 * Details column: a visible button to open the affiliate's details.
+	 *
+	 * @param object $item Row.
+	 * @return string
+	 */
+	protected function column_details( $item ) {
+		$url = add_query_arg(
+			array(
+				'page'   => 'wsam-affiliates',
+				'action' => 'view',
+				'id'     => (int) $item->id,
+			),
+			admin_url( 'admin.php' )
+		);
+		return sprintf(
+			'<a href="%s" class="button button-small">%s</a>',
+			esc_url( $url ),
+			esc_html__( 'View details', 'woocommerce-smart-affiliate-manager' )
+		);
 	}
 
 	/**

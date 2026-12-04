@@ -57,6 +57,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 		<p><label><?php esc_html_e( 'Mobile number', 'woocommerce-smart-affiliate-manager' ); ?> *<br>
 			<input type="tel" name="phone" required inputmode="tel" autocomplete="tel" pattern="[0-9+ \-]{8,20}" title="<?php esc_attr_e( 'Please enter a valid mobile number (e.g. 012-345 6789).', 'woocommerce-smart-affiliate-manager' ); ?>" placeholder="<?php esc_attr_e( 'e.g. 012-345 6789', 'woocommerce-smart-affiliate-manager' ); ?>" value="<?php echo isset( $_POST['phone'] ) ? esc_attr( sanitize_text_field( wp_unslash( $_POST['phone'] ) ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification ?>" /></label></p>
 
+		<?php
+		// phpcs:ignore WordPress.Security.NonceVerification -- re-filling the form after an error.
+		$wsam_payment_email = isset( $_POST['payment_email'] ) ? sanitize_email( wp_unslash( $_POST['payment_email'] ) ) : ( $wsam_user ? $wsam_user->user_email : '' );
+		?>
+		<p><label><?php esc_html_e( 'Payment email', 'woocommerce-smart-affiliate-manager' ); ?> *<br>
+			<input type="email" name="payment_email" required autocomplete="email" value="<?php echo esc_attr( $wsam_payment_email ); ?>" /></label>
+			<small><?php esc_html_e( 'We send commission and payout notices to this email. It can be the same as your login email.', 'woocommerce-smart-affiliate-manager' ); ?></small></p>
+
 		<p><label><?php esc_html_e( 'Bank name', 'woocommerce-smart-affiliate-manager' ); ?> *<br>
 			<input type="text" name="bank_name" required value="<?php echo isset( $_POST['bank_name'] ) ? esc_attr( sanitize_text_field( wp_unslash( $_POST['bank_name'] ) ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification ?>" /></label></p>
 

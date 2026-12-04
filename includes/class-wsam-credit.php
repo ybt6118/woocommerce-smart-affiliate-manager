@@ -95,6 +95,11 @@ class WSAM_Credit {
 	const DEDUCT  = 'deduct';
 
 	/**
+	 * Credit moved to the Smart Loyalty points balance (record only).
+	 */
+	const TRANSFER = 'transfer';
+
+	/**
 	 * Settings.
 	 *
 	 * @var WSAM_Settings
@@ -131,6 +136,7 @@ class WSAM_Credit {
 			self::REVERSE => __( 'Reversed', 'woocommerce-smart-affiliate-manager' ),
 			self::EXPIRE  => __( 'Expired', 'woocommerce-smart-affiliate-manager' ),
 			self::DEDUCT  => __( 'Deducted by store', 'woocommerce-smart-affiliate-manager' ),
+			self::TRANSFER => sprintf( /* translators: %s: destination, e.g. YITH points. */ __( 'Moved to %s', 'woocommerce-smart-affiliate-manager' ), WSAM_Points::destination_name() ),
 		);
 	}
 
@@ -148,6 +154,11 @@ class WSAM_Credit {
 		// sitting on orders which were never paid for.
 		add_action( 'wsam_daily_cleanup', array( $this, 'expire_lots' ) );
 		add_action( 'wsam_daily_cleanup', array( $this, 'sweep_unpaid_orders' ) );
+
+		// "Smart Loyalty points" reward: move spendable credit to the Smart Loyalty balance.
+		add_action( 'wsam_credit_granted', array( $this, 'transfer_new_lot' ), 5, 1 );
+		add_action( 'wsam_daily_cleanup', array( $this, 'transfer_to_loyalty' ) );
+		add_action( 'init', array( $this, 'maybe_transfer_to_loyalty' ), 30 );
 
 		// Retry a settlement that lost the per-customer lock.
 		add_action( 'wsam_credit_settle_order', array( $this, 'redeem_for_order' ) );
@@ -265,7 +276,10 @@ class WSAM_Credit {
 	 */
 	public function label() {
 		$label = trim( (string) $this->settings->get( 'credit_label', '' ) );
-		return '' !== $label ? $label : __( 'Store credit', 'woocommerce-smart-affiliate-manager' );
+		if ( '' !== $label ) {
+			return $label;
+		}
+		return WSAM_Points::enabled() ? __( 'Points', 'woocommerce-smart-affiliate-manager' ) : __( 'Store credit', 'woocommerce-smart-affiliate-manager' );
 	}
 
 	/**
@@ -811,6 +825,7 @@ class WSAM_Credit {
 			'reversed'    => $get( self::REVERSE ),
 			'expired'     => $get( self::EXPIRE ),
 			'deducted'    => $get( self::DEDUCT ),
+			'transferred' => $get( self::TRANSFER ),
 			'available'   => $this->round( $available ),
 			'held'        => $this->round( $held ),
 			'lapsed'      => $this->round( $lapsed ),
@@ -1098,12 +1113,20 @@ class WSAM_Credit {
 			$referral_model->update( (int) $referral->id, array( 'status' => 'paid' ) );
 
 			$order->add_order_note(
-				sprintf(
-					/* translators: 1: amount, 2: affiliate code. */
-					__( 'WSAM: %1$s store credit granted to %2$s for this referral.', 'woocommerce-smart-affiliate-manager' ),
-					wp_strip_all_tags( wc_price( $amount ) ),
-					$affiliate->affiliate_code
-				)
+				WSAM_Points::external()
+					? sprintf(
+						/* translators: 1: points, 2: affiliate code, 3: destination e.g. YITH points. */
+						__( 'WSAM: Share & Earn reward of %1$s for %2$s. It goes to their %3$s balance once the hold period ends (straight away when there is no hold).', 'woocommerce-smart-affiliate-manager' ),
+						WSAM_Points::plain( $amount, false ),
+						$affiliate->affiliate_code,
+						WSAM_Points::destination_name()
+					)
+					: sprintf(
+						/* translators: 1: amount, 2: affiliate code. */
+						__( 'WSAM: %1$s store credit granted to %2$s for this referral.', 'woocommerce-smart-affiliate-manager' ),
+						WSAM_Points::plain( ( $amount ) ),
+						$affiliate->affiliate_code
+					)
 			);
 			$order->save();
 
@@ -1195,6 +1218,9 @@ class WSAM_Credit {
 		if ( 'reversed' === $lot->status ) {
 			return true; // Already clawed back.
 		}
+		if ( 'transferred' === $lot->status ) {
+			return $this->reverse_transferred( $lot, $referral_id, $order_id );
+		}
 
 		$table     = WSAM_Database::credits();
 		$reclaimed = $this->round( $lot->remaining );
@@ -1218,7 +1244,7 @@ class WSAM_Credit {
 			? sprintf(
 				/* translators: %s: amount already spent. */
 				__( 'Reward reversed after the order was refunded or cancelled. %s had already been spent and cannot be reclaimed.', 'woocommerce-smart-affiliate-manager' ),
-				wp_strip_all_tags( wc_price( $spent ) )
+				WSAM_Points::plain( ( $spent ) )
 			)
 			: __( 'Reward reversed after the order was refunded or cancelled.', 'woocommerce-smart-affiliate-manager' );
 
@@ -1242,8 +1268,8 @@ class WSAM_Credit {
 				sprintf(
 					/* translators: 1: reclaimed amount, 2: spent amount. */
 					__( 'WSAM: Store-credit reward reversed. %1$s reclaimed, %2$s already spent.', 'woocommerce-smart-affiliate-manager' ),
-					wp_strip_all_tags( wc_price( $reclaimed ) ),
-					wp_strip_all_tags( wc_price( $spent ) )
+					WSAM_Points::plain( ( $reclaimed ) ),
+					WSAM_Points::plain( ( $spent ) )
 				)
 			);
 			$order->save();
@@ -1251,6 +1277,247 @@ class WSAM_Credit {
 
 		do_action( 'wsam_credit_reversed', (int) $lot->id, (int) $lot->user_id, $reclaimed, $spent );
 
+		return true;
+	}
+
+	/* --------------------------------------------------------------------- *
+	 *  Smart Loyalty points (e.g. Z-Coins)
+	 * --------------------------------------------------------------------- */
+
+	/**
+	 * Move a lot that was just added (reward, refund return or manual grant) straight away when it is spendable now.
+	 *
+	 * @param int $lot_id Ledger row id.
+	 */
+	public function transfer_new_lot( $lot_id ) {
+		if ( ! WSAM_Points::external() ) {
+			return;
+		}
+		global $wpdb;
+		$table = WSAM_Database::credits();
+		$lot   = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", absint( $lot_id ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL
+		$this->transfer_lot( $lot );
+	}
+
+	/**
+	 * Hourly check (on page loads) for credit whose hold has ended.
+	 */
+	public function maybe_transfer_to_loyalty() {
+		if ( ! WSAM_Points::external() || get_transient( 'wsam_loyalty_transfer_check' ) ) {
+			return;
+		}
+		set_transient( 'wsam_loyalty_transfer_check', 1, HOUR_IN_SECONDS );
+		$this->transfer_to_loyalty();
+	}
+
+	/**
+	 * Move every spendable lot to Smart Loyalty: new rewards once their hold ends, and balances
+	 * customers already had here, so each customer ends up with one points balance.
+	 *
+	 * @param int $limit Max lots per run.
+	 * @return int Lots moved.
+	 */
+	public function transfer_to_loyalty( $limit = 300 ) {
+		if ( ! WSAM_Points::external() ) {
+			return 0;
+		}
+		global $wpdb;
+		$table = WSAM_Database::credits();
+		$types = $this->lot_types_sql();
+		$now   = current_time( 'mysql' );
+		$lots  = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT * FROM {$table}
+				 WHERE entry_type IN ({$types}) AND status = 'active' AND remaining > 0
+				 AND ( available_at IS NULL OR available_at <= %s )
+				 AND ( expires_at IS NULL OR expires_at > %s )
+				 ORDER BY id ASC LIMIT %d", // phpcs:ignore WordPress.DB.PreparedSQL
+				$now,
+				$now,
+				absint( $limit )
+			)
+		);
+		$moved = 0;
+		foreach ( (array) $lots as $lot ) {
+			if ( $this->transfer_lot( $lot ) ) {
+				++$moved;
+			}
+		}
+		return $moved;
+	}
+
+	/**
+	 * Move one lot's remaining credit to the customer's Smart Loyalty balance.
+	 *
+	 * @param object|null $lot Ledger row.
+	 * @return bool
+	 */
+	public function transfer_lot( $lot ) {
+		if ( ! WSAM_Points::external() || ! $lot || 'active' !== $lot->status || ! in_array( $lot->entry_type, self::lot_types(), true ) ) {
+			return false;
+		}
+		$now = current_time( 'mysql' );
+		if ( ( $lot->available_at && $lot->available_at > $now ) || ( $lot->expires_at && $lot->expires_at <= $now ) ) {
+			return false;
+		}
+		$amount = $this->round( $lot->remaining );
+		$points = WSAM_Points::to_points( $amount );
+		if ( $amount <= 0 || $points <= 0 ) {
+			return false;
+		}
+
+		global $wpdb;
+		$table = WSAM_Database::credits();
+		// Claim the lot first, so two requests can never move the same credit twice.
+		$claimed = $wpdb->query( $wpdb->prepare( "UPDATE {$table} SET remaining = 0, status = 'transferred' WHERE id = %d AND status = 'active' AND remaining > 0", (int) $lot->id ) ); // phpcs:ignore WordPress.DB.PreparedSQL
+		if ( 1 !== (int) $claimed ) {
+			return false;
+		}
+
+		$ref      = 'wsam_lot:' . (int) $lot->id;
+		$order    = $lot->order_id ? wc_get_order( (int) $lot->order_id ) : null;
+		$sly_note = $lot->note ? $lot->note : __( 'Share & Earn reward', 'woocommerce-smart-affiliate-manager' );
+		$use_yith = WSAM_Points::yith();
+		$dest     = WSAM_Points::destination_name();
+		if ( $use_yith ) {
+			$added  = WSAM_Yith::add( (int) $lot->user_id, $points, $sly_note, (int) $lot->order_id );
+			$exists = false;
+			if ( $added ) {
+				// Remember how many points this lot gave, so a refund can take exactly that back.
+				update_user_meta( (int) $lot->user_id, '_wsam_yith_pts_' . (int) $lot->id, $points );
+			}
+		} else {
+			$added  = SLY_Points::add(
+				(int) $lot->user_id,
+				$points,
+				'referral',
+				array(
+					'ref'        => $ref,
+					'order_id'   => (int) $lot->order_id,
+					'note'       => $sly_note,
+					'unique'     => true,
+					'created_by' => 0,
+				)
+			);
+			$exists = ! $added && SLY_Points::exists( (int) $lot->user_id, 'referral', $ref );
+		}
+		if ( ! $added && ! $exists ) {
+			// The points plugin refused it: put the credit back where it was.
+			$wpdb->query( $wpdb->prepare( "UPDATE {$table} SET remaining = %f, status = 'active' WHERE id = %d AND status = 'transferred'", $amount, (int) $lot->id ) ); // phpcs:ignore WordPress.DB.PreparedSQL
+			return false;
+		}
+
+		$label = WSAM_Points::points_text( $points );
+		$this->insert(
+			array(
+				'user_id'      => (int) $lot->user_id,
+				'affiliate_id' => (int) $lot->affiliate_id,
+				'entry_type'   => self::TRANSFER,
+				'amount'       => $amount,
+				'remaining'    => 0,
+				'referral_id'  => $lot->referral_id ? (int) $lot->referral_id : null,
+				'order_id'     => $lot->order_id ? (int) $lot->order_id : null,
+				'status'       => 'done',
+				/* translators: 1: points, e.g. "250 points". 2: destination, e.g. YITH points. */
+				'note'         => sprintf( __( 'Moved to the %2$s balance as %1$s.', 'woocommerce-smart-affiliate-manager' ), $label, $dest ),
+			)
+		);
+		if ( $order && self::EARN === $lot->entry_type ) {
+			/* translators: 1: points, e.g. "250 points". 2: destination, e.g. YITH points. */
+			$order->add_order_note( sprintf( __( 'WSAM: Share & Earn reward of %1$s added to the sharer\'s %2$s balance.', 'woocommerce-smart-affiliate-manager' ), $label, $dest ) );
+		}
+
+		/**
+		 * Fires after credit was moved to Smart Loyalty.
+		 *
+		 * @param object $lot    Ledger row (before the move).
+		 * @param int    $points Points added.
+		 */
+		do_action( 'wsam_credit_transferred_to_loyalty', $lot, $points );
+		return true;
+	}
+
+	/**
+	 * Take a Share & Earn reward back from the Smart Loyalty balance after a refund or cancellation.
+	 *
+	 * @param object $lot         Ledger row (status "transferred").
+	 * @param int    $referral_id Referral id.
+	 * @param int    $order_id    Order id.
+	 * @return bool Whether it was handled.
+	 */
+	private function reverse_transferred( $lot, $referral_id, $order_id ) {
+		global $wpdb;
+		$order    = $order_id ? wc_get_order( $order_id ) : null;
+		$ref      = 'wsam_lot:' . (int) $lot->id;
+		$yith_pts = get_user_meta( (int) $lot->user_id, '_wsam_yith_pts_' . (int) $lot->id, true );
+		$use_yith = '' !== (string) $yith_pts; // This lot was paid into YITH.
+		$dest     = $use_yith ? __( 'YITH points', 'woocommerce-smart-affiliate-manager' ) : __( 'Smart Loyalty', 'woocommerce-smart-affiliate-manager' );
+
+		if ( ( $use_yith && ! WSAM_Points::yith_available() ) || ( ! $use_yith && ! WSAM_Points::loyalty_available() ) ) {
+			if ( $order ) {
+				/* translators: %s: destination, e.g. YITH points. */
+				$order->add_order_note( sprintf( __( 'WSAM: this Share & Earn reward was already moved to %s, but that plugin is not active, so it could not be taken back. Deduct it by hand.', 'woocommerce-smart-affiliate-manager' ), $dest ) );
+				$order->save();
+			}
+			return false;
+		}
+
+		if ( $use_yith ) {
+			$points = (int) $yith_pts;
+		} else {
+			$sly    = SLY_Points::table();
+			$points = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COALESCE(SUM(points),0) FROM {$sly} WHERE user_id = %d AND type = 'referral' AND ref = %s", (int) $lot->user_id, $ref ) ); // phpcs:ignore WordPress.DB.PreparedSQL
+		}
+
+		$table   = WSAM_Database::credits();
+		$updated = $wpdb->query( $wpdb->prepare( "UPDATE {$table} SET status = 'reversed' WHERE id = %d AND status = 'transferred'", (int) $lot->id ) ); // phpcs:ignore WordPress.DB.PreparedSQL
+		if ( 1 !== (int) $updated ) {
+			return true; // A parallel request already handled it.
+		}
+
+		if ( $points > 0 ) {
+			/* translators: %s: order number. */
+			$rev_note = $order ? sprintf( __( 'Share & Earn reward reversed (order #%s refunded or cancelled).', 'woocommerce-smart-affiliate-manager' ), $order->get_order_number() ) : __( 'Share & Earn reward reversed.', 'woocommerce-smart-affiliate-manager' );
+			if ( $use_yith ) {
+				WSAM_Yith::add( (int) $lot->user_id, -$points, $rev_note, $order_id ? (int) $order_id : (int) $lot->order_id );
+				delete_user_meta( (int) $lot->user_id, '_wsam_yith_pts_' . (int) $lot->id );
+			} else {
+				SLY_Points::add(
+					(int) $lot->user_id,
+					-$points,
+					'referral_reverse',
+					array(
+						'ref'        => $ref,
+						'order_id'   => $order_id ? (int) $order_id : (int) $lot->order_id,
+						'note'       => $rev_note,
+						'unique'     => true,
+						'created_by' => 0,
+					)
+				);
+			}
+		}
+
+		$label = WSAM_Points::points_text( $points );
+		$this->insert(
+			array(
+				'user_id'      => (int) $lot->user_id,
+				'affiliate_id' => (int) $lot->affiliate_id,
+				'entry_type'   => self::REVERSE,
+				'amount'       => 0,
+				'remaining'    => 0,
+				'referral_id'  => (int) $referral_id,
+				'order_id'     => $order_id ? (int) $order_id : $lot->order_id,
+				'status'       => 'done',
+				/* translators: 1: points. 2: destination, e.g. YITH points. */
+				'note'         => sprintf( __( 'Reward reversed after the order was refunded or cancelled: %1$s taken back from the %2$s balance.', 'woocommerce-smart-affiliate-manager' ), $label, $dest ),
+			)
+		);
+		if ( $order ) {
+			/* translators: 1: points. 2: destination, e.g. YITH points. */
+			$order->add_order_note( sprintf( __( 'WSAM: Share & Earn reward reversed. %1$s taken back from the sharer\'s %2$s balance.', 'woocommerce-smart-affiliate-manager' ), $label, $dest ) );
+			$order->save();
+		}
+		do_action( 'wsam_credit_reversed', (int) $lot->id, (int) $lot->user_id, 0, 0 );
 		return true;
 	}
 
@@ -1287,7 +1554,7 @@ class WSAM_Credit {
 	 * @param WC_Order $order   Order.
 	 */
 	private function notify_grant( $user_id, $amount, $order ) {
-		if ( ! $this->settings->is_enabled( 'emails_affiliate_enabled' ) ) {
+		if ( ! $this->settings->is_enabled( 'emails_affiliate_enabled' ) || WSAM_Points::hide_customer_points() ) {
 			return;
 		}
 		$user = get_userdata( $user_id );
@@ -1295,8 +1562,9 @@ class WSAM_Credit {
 			return;
 		}
 
-		$hold   = $this->hold_days();
-		$expiry = $this->next_expiry( $user_id );
+		$loyalty = WSAM_Points::loyalty();
+		$hold    = $this->hold_days();
+		$expiry  = $this->next_expiry( $user_id );
 		$date   = $expiry ? mysql2date( get_option( 'date_format' ), $expiry ) : '';
 
 		$hold_notice = $hold > 0
@@ -1320,15 +1588,15 @@ class WSAM_Credit {
 			$user->user_email,
 			array(
 				'name'          => trim( $user->first_name ) ? $user->first_name : $user->display_name,
-				'amount'        => WSAM_Email::money( $amount ),
-				'balance'       => WSAM_Email::money( $this->balance( $user_id ) ),
-				'credit_label'  => strtolower( $this->label() ),
+				'amount'        => WSAM_Points::plain( $amount, false ),
+				'balance'       => $loyalty ? SLY_Points::format( SLY_Points::balance( $user_id ) ) : WSAM_Points::plain( $this->balance( $user_id ) ),
+				'credit_label'  => $loyalty ? WSAM_Points::loyalty_label() : strtolower( $this->label() ),
 				'order_number'  => $order ? $order->get_order_number() : '',
 				'hold_notice'   => $hold_notice,
-				'expiry_notice' => $expiry_notice,
-				'expiry_date'   => $date,
+				'expiry_notice' => $loyalty ? '' : $expiry_notice,
+				'expiry_date'   => $loyalty ? '' : $date,
 				'shop_url'      => wc_get_page_permalink( 'shop' ),
-				'account_url'   => $this->account_url(),
+				'account_url'   => $loyalty && class_exists( 'SLY_Account' ) && function_exists( 'wc_get_account_endpoint_url' ) ? wc_get_account_endpoint_url( SLY_Account::endpoint() ) : $this->account_url(),
 			)
 		);
 	}
@@ -1426,6 +1694,10 @@ class WSAM_Credit {
 		if ( is_admin() && ! wp_doing_ajax() ) {
 			return;
 		}
+		// With YITH the customer spends one combined balance through YITH's own redeem box.
+		if ( WSAM_Points::hide_customer_points() ) {
+			return;
+		}
 		if ( ! $this->is_applied() ) {
 			return;
 		}
@@ -1494,7 +1766,7 @@ class WSAM_Credit {
 	 * Render the "apply credit" row inside the cart / checkout totals.
 	 */
 	public function render_toggle_row() {
-		if ( ! is_user_logged_in() ) {
+		if ( ! is_user_logged_in() || WSAM_Points::hide_customer_points() ) {
 			return;
 		}
 		$user_id = get_current_user_id();
@@ -1517,7 +1789,7 @@ class WSAM_Credit {
 			<th><?php echo esc_html( $this->label() ); ?></th>
 			<td data-title="<?php echo esc_attr( $this->label() ); ?>">
 				<?php if ( $balance > 0 ) : ?>
-					<span class="wsam-credit-balance"><?php echo wp_kses_post( wc_price( $balance ) ); ?></span>
+					<span class="wsam-credit-balance"><?php echo wp_kses_post( WSAM_Points::price( $balance ) ); ?></span>
 					<button type="button"
 						class="wsam-credit-toggle"
 						data-apply="<?php echo $applied ? '0' : '1'; ?>"
@@ -1533,14 +1805,14 @@ class WSAM_Credit {
 							printf(
 								/* translators: 1: amount, 2: date it becomes available. */
 								esc_html__( '%1$s more available from %2$s', 'woocommerce-smart-affiliate-manager' ),
-								wp_kses_post( wc_price( $pending ) ),
+								wp_kses_post( WSAM_Points::price( $pending ) ),
 								esc_html( mysql2date( get_option( 'date_format' ), $expiry ) )
 							);
 						} else {
 							printf(
 								/* translators: %s: amount. */
 								esc_html__( '%s still clearing', 'woocommerce-smart-affiliate-manager' ),
-								wp_kses_post( wc_price( $pending ) )
+								wp_kses_post( WSAM_Points::price( $pending ) )
 							);
 						}
 						?>
@@ -1730,8 +2002,8 @@ class WSAM_Credit {
 				sprintf(
 					/* translators: 1: applied amount, 2: available amount. */
 					__( 'WSAM: %1$s store credit was applied at checkout but only %2$s was available, so the order total has been corrected. Please review the payment taken.', 'woocommerce-smart-affiliate-manager' ),
-					wp_strip_all_tags( wc_price( $applied ) ),
-					wp_strip_all_tags( wc_price( $taken ) )
+					WSAM_Points::plain( ( $applied ) ),
+					WSAM_Points::plain( ( $taken ) )
 				)
 			);
 		}
@@ -1818,7 +2090,7 @@ class WSAM_Credit {
 			sprintf(
 				/* translators: %s: amount. */
 				__( 'WSAM: %s store credit returned to the customer.', 'woocommerce-smart-affiliate-manager' ),
-				wp_strip_all_tags( wc_price( $amount ) )
+				WSAM_Points::plain( ( $amount ) )
 			)
 		);
 		$order->save();
@@ -1875,7 +2147,7 @@ class WSAM_Credit {
 			sprintf(
 				/* translators: %s: amount. */
 				__( 'WSAM: payment failed — %s store credit returned and removed from this order. The customer can re-apply it at the cart.', 'woocommerce-smart-affiliate-manager' ),
-				wp_strip_all_tags( wc_price( $amount ) )
+				WSAM_Points::plain( ( $amount ) )
 			)
 		);
 		$order->save();
@@ -1926,7 +2198,7 @@ class WSAM_Credit {
 	 * @return array
 	 */
 	public function add_account_menu_item( $items ) {
-		if ( ! is_array( $items ) || ! is_user_logged_in() ) {
+		if ( ! is_array( $items ) || ! is_user_logged_in() || WSAM_Points::hide_customer_points() ) {
 			return $items;
 		}
 		if ( ! $this->show_account_tab( get_current_user_id() ) ) {
@@ -1999,7 +2271,7 @@ class WSAM_Credit {
 	 */
 	public function render_account_page( $page = 1 ) {
 		$file = WSAM_PLUGIN_DIR . 'templates/my-account-credit.php';
-		if ( ! file_exists( $file ) || ! is_user_logged_in() ) {
+		if ( ! file_exists( $file ) || ! is_user_logged_in() || WSAM_Points::hide_customer_points() ) {
 			return;
 		}
 
@@ -2115,7 +2387,7 @@ class WSAM_Credit {
 	 * @return string
 	 */
 	public function shortcode_balance() {
-		if ( ! is_user_logged_in() ) {
+		if ( ! is_user_logged_in() || WSAM_Points::hide_customer_points() ) {
 			return '';
 		}
 		$user_id = get_current_user_id();
@@ -2129,13 +2401,13 @@ class WSAM_Credit {
 		?>
 		<div class="wsam-credit-widget">
 			<span class="wsam-credit-widget-label"><?php echo esc_html( $this->label() ); ?></span>
-			<span class="wsam-credit-widget-amount"><?php echo wp_kses_post( wc_price( $balance ) ); ?></span>
+			<span class="wsam-credit-widget-amount"><?php echo wp_kses_post( WSAM_Points::price( $balance ) ); ?></span>
 			<?php if ( $pending > 0 ) : ?>
 				<small><?php
 					printf(
 						/* translators: %s: amount. */
 						esc_html__( '%s more clearing', 'woocommerce-smart-affiliate-manager' ),
-						wp_kses_post( wc_price( $pending ) )
+						wp_kses_post( WSAM_Points::price( $pending ) )
 					);
 				?></small>
 			<?php endif; ?>
@@ -2157,7 +2429,7 @@ class WSAM_Credit {
 	 * Show the balance at the top of the WooCommerce My Account dashboard.
 	 */
 	public function my_account_notice() {
-		if ( ! is_user_logged_in() ) {
+		if ( ! is_user_logged_in() || WSAM_Points::hide_customer_points() ) {
 			return;
 		}
 		$user_id = get_current_user_id();
@@ -2179,14 +2451,14 @@ class WSAM_Credit {
 				printf(
 					/* translators: 1: amount, 2: credit label. */
 					esc_html__( 'You have %1$s of %2$s to spend on your next order.', 'woocommerce-smart-affiliate-manager' ),
-					wp_kses_post( wc_price( $balance ) ),
+					wp_kses_post( WSAM_Points::price( $balance ) ),
 					esc_html( strtolower( $this->label() ) )
 				);
 			} else {
 				printf(
 					/* translators: 1: amount, 2: credit label. */
 					esc_html__( 'You have %1$s of %2$s on your account.', 'woocommerce-smart-affiliate-manager' ),
-					wp_kses_post( wc_price( $balance ) ),
+					wp_kses_post( WSAM_Points::price( $balance ) ),
 					esc_html( strtolower( $this->label() ) )
 				);
 			}
@@ -2197,7 +2469,7 @@ class WSAM_Credit {
 			printf(
 				/* translators: 1: amount, 2: credit label. */
 				esc_html__( 'A further %1$s of %2$s is clearing and will be available shortly.', 'woocommerce-smart-affiliate-manager' ),
-				wp_kses_post( wc_price( $pending ) ),
+				wp_kses_post( WSAM_Points::price( $pending ) ),
 				esc_html( strtolower( $this->label() ) )
 			);
 		}

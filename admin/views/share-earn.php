@@ -52,9 +52,13 @@ $wsam_is_percent = 'fixed' !== $settings->get( 'share_earn_commission_type', 'pe
 				<td><strong><?php esc_html_e( 'Commission rate for sharers', 'woocommerce-smart-affiliate-manager' ); ?></strong></td>
 				<td>
 					<?php
-					echo $wsam_is_percent
-						? esc_html( wsam_share_format_rate( $wsam_rate ) . '%' )
-						: wp_kses_post( wc_price( $wsam_rate ) );
+					if ( WSAM_Points::enabled() ) {
+						echo esc_html( ( new WSAM_Points() )->earn_text( 0 ) . ' ' . __( '(store-wide; categories and products can override)', 'woocommerce-smart-affiliate-manager' ) );
+					} else {
+						echo $wsam_is_percent
+							? esc_html( wsam_share_format_rate( $wsam_rate ) . '%' )
+							: wp_kses_post( wc_price( $wsam_rate ) );
+					}
 					?>
 				</td>
 			</tr>
@@ -74,7 +78,7 @@ $wsam_is_percent = 'fixed' !== $settings->get( 'share_earn_commission_type', 'pe
 			</tr>
 			<tr>
 				<td><strong><?php esc_html_e( 'Commission earned by sharers', 'woocommerce-smart-affiliate-manager' ); ?></strong></td>
-				<td><?php echo wp_kses_post( wc_price( $wsam_totals['commission'] ) ); ?></td>
+				<td><?php echo wp_kses_post( WSAM_Points::price( $wsam_totals['commission'] ) ); ?></td>
 			</tr>
 		</tbody>
 	</table>

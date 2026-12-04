@@ -122,8 +122,11 @@ endif;
 			</tr>
 			<?php
 			wsam_checkbox_row( $settings, 'auto_approve_affiliates', __( 'Auto-approve affiliates', 'woocommerce-smart-affiliate-manager' ) );
-			wsam_checkbox_row( $settings, 'auto_approve_referrals', __( 'Auto-approve referrals', 'woocommerce-smart-affiliate-manager' ) );
 			?>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Commission approval', 'woocommerce-smart-affiliate-manager' ); ?></th>
+				<td><p class="description"><?php esc_html_e( 'A commission is approved automatically, and the affiliate is emailed, only when the order is marked Completed. Orders that are still Processing stay pending.', 'woocommerce-smart-affiliate-manager' ); ?></p></td>
+			</tr>
 		</table>
 
 		</div>
@@ -218,11 +221,72 @@ endif;
 			<tr>
 				<th><?php esc_html_e( 'Reward sharers with', 'woocommerce-smart-affiliate-manager' ); ?></th>
 				<td>
-					<select name="share_earn_reward">
+					<select name="share_earn_reward" id="wsam_share_earn_reward">
 						<option value="store_credit" <?php selected( $settings->get( 'share_earn_reward' ), 'store_credit' ); ?>><?php esc_html_e( 'Store credit (no cash payouts)', 'woocommerce-smart-affiliate-manager' ); ?></option>
+						<option value="points" <?php selected( $settings->get( 'share_earn_reward' ), 'points' ); ?>><?php esc_html_e( 'Points (set per product, category or store-wide)', 'woocommerce-smart-affiliate-manager' ); ?></option>
+						<option value="loyalty" <?php selected( $settings->get( 'share_earn_reward' ), 'loyalty' ); ?>>
+							<?php
+							echo esc_html(
+								WSAM_Points::loyalty_available()
+									/* translators: %s: Smart Loyalty points name, e.g. Z-Coins. */
+									? sprintf( __( 'Smart Loyalty points – %s (set per product, category or store-wide)', 'woocommerce-smart-affiliate-manager' ), WSAM_Points::loyalty_label() )
+									: __( 'Smart Loyalty points (Smart Loyalty plugin not active)', 'woocommerce-smart-affiliate-manager' )
+							);
+							?>
+						</option>
+						<option value="yith" <?php selected( $settings->get( 'share_earn_reward' ), 'yith' ); ?>>
+							<?php
+							echo esc_html(
+								WSAM_Points::yith_available()
+									? __( 'YITH Points and Rewards (set per product, category or store-wide)', 'woocommerce-smart-affiliate-manager' )
+									: __( 'YITH Points and Rewards (YITH plugin not active)', 'woocommerce-smart-affiliate-manager' )
+							);
+							?>
+						</option>
 						<option value="cash" <?php selected( $settings->get( 'share_earn_reward' ), 'cash' ); ?>><?php esc_html_e( 'Cash commission (normal affiliate payouts)', 'woocommerce-smart-affiliate-manager' ); ?></option>
 					</select>
 					<p class="description"><?php esc_html_e( 'With store credit, a sharer\'s reward is added to their spendable balance when the referred order is completed, and they are excluded from payout batches entirely. Your regular affiliates are unaffected either way.', 'woocommerce-smart-affiliate-manager' ); ?></p>
+					<p class="description"><?php esc_html_e( 'With points, the sharer earns points worked out from the rules below. Points work like store credit (same hold, expiry and checkout redemption under the Store Credit tab) but customers see them as points.', 'woocommerce-smart-affiliate-manager' ); ?></p>
+					<p class="description"><?php esc_html_e( 'With Smart Loyalty points, the points from the rules below are added to the customer\'s Smart Loyalty balance (the same points they earn on orders) once the hold period ends, and are spent through Smart Loyalty at checkout. Smart Loyalty\'s points value, label and expiry apply. Balances customers already have here are moved over too, so everyone has one balance. Refunded or cancelled referrals take the points back.', 'woocommerce-smart-affiliate-manager' ); ?></p>
+					<p class="description"><?php esc_html_e( 'With YITH Points and Rewards, the points from the rules below are added to the customer\'s YITH points balance once the hold period ends, combining with the points they earn from purchases. Customers spend the one combined balance with YITH\'s redeem box at checkout. Share & Earn then shows customers no points of its own (My Account credit page, portal balance and history, balance widget and the "credit earned" email are hidden); you still see everything under Store Credit. Set "Points value" below to match YITH\'s own conversion rate. Balances customers already have here are moved to YITH too, and refunded or cancelled referrals take the points back.', 'woocommerce-smart-affiliate-manager' ); ?></p>
+					<?php if ( WSAM_Points::yith_selected() && ! WSAM_Points::yith_available() ) : ?>
+						<p class="description" style="color:#b32d2e;"><?php esc_html_e( 'YITH Points and Rewards is not active, so rewards are kept on this plugin\'s own balance (hidden from customers) for now. They move over once YITH is active.', 'woocommerce-smart-affiliate-manager' ); ?></p>
+					<?php endif; ?>
+					<?php if ( WSAM_Points::loyalty_selected() && ! WSAM_Points::loyalty_available() ) : ?>
+						<p class="description" style="color:#b32d2e;"><?php esc_html_e( 'Smart Loyalty is not active, so rewards are kept on this plugin\'s own balance for now. They move over once Smart Loyalty is active again.', 'woocommerce-smart-affiliate-manager' ); ?></p>
+					<?php endif; ?>
+				</td>
+			</tr>
+			<tr class="wsam-points-row wsam-ppc-row">
+				<th><?php esc_html_e( 'Points value', 'woocommerce-smart-affiliate-manager' ); ?></th>
+				<td>
+					<input type="number" min="1" step="1" name="points_per_currency" value="<?php echo esc_attr( WSAM_Points::per_currency() ); ?>" style="width:90px;" />
+					<?php
+					/* translators: %s: one unit of store currency, e.g. RM1.00. */
+					printf( esc_html__( 'points = %s', 'woocommerce-smart-affiliate-manager' ), wp_kses_post( wc_price( 1 ) ) );
+					?>
+					<p class="description">
+						<?php
+						printf(
+							/* translators: %d: maximum points per currency unit. */
+							esc_html__( 'How many points equal one unit of your currency when spent at checkout. Maximum %d (so one point is never worth less than the smallest coin).', 'woocommerce-smart-affiliate-manager' ),
+							(int) pow( 10, max( 0, (int) wc_get_price_decimals() ) )
+						);
+						?>
+					</p>
+				</td>
+			</tr>
+			<tr class="wsam-points-row">
+				<th><?php esc_html_e( 'Store-wide points rule', 'woocommerce-smart-affiliate-manager' ); ?></th>
+				<td>
+					<select name="points_store_type">
+						<?php foreach ( WSAM_Points::types( false ) as $wsam_pt => $wsam_pt_label ) : ?>
+							<option value="<?php echo esc_attr( $wsam_pt ); ?>" <?php selected( $settings->get( 'points_store_type', 'percentage' ), $wsam_pt ); ?>><?php echo esc_html( $wsam_pt_label ); ?></option>
+						<?php endforeach; ?>
+					</select>
+					<input type="number" min="0" step="0.01" name="points_store_value" value="<?php echo esc_attr( $settings->get( 'points_store_value', 5 ) ); ?>" style="width:90px;" />
+					<p class="description"><?php esc_html_e( 'Applies to every product unless its category or the product itself has its own rule. Fixed = points per item sold (e.g. 50). Percentage = % of the item price given back as points (e.g. 5% of a RM100 item = RM5 worth of points).', 'woocommerce-smart-affiliate-manager' ); ?></p>
+					<p class="description"><?php esc_html_e( 'Category rule: Products > Categories > edit a category > "Share & Earn points". Single product rule: edit the product > Product data > General > "Share & Earn points". Priority: product, then category, then store-wide.', 'woocommerce-smart-affiliate-manager' ); ?></p>
 				</td>
 			</tr>
 			<tr>
@@ -242,7 +306,7 @@ endif;
 					?>
 				</td>
 			</tr>
-			<tr>
+			<tr class="wsam-cash-rate-row">
 				<th><?php esc_html_e( 'Sharer commission type', 'woocommerce-smart-affiliate-manager' ); ?></th>
 				<td>
 					<select name="share_earn_commission_type">
@@ -252,7 +316,9 @@ endif;
 				</td>
 			</tr>
 			<?php
-			wsam_input_row( $settings, 'share_earn_commission_rate', __( 'Sharer commission rate', 'woocommerce-smart-affiliate-manager' ) );
+			?>
+			<tr class="wsam-cash-rate-row"><th><?php esc_html_e( 'Sharer commission rate', 'woocommerce-smart-affiliate-manager' ); ?></th><td><input type="number" step="0.01" name="share_earn_commission_rate" value="<?php echo esc_attr( $settings->get( 'share_earn_commission_rate' ) ); ?>" class="regular-text" /></td></tr>
+			<?php
 			wsam_input_row( $settings, 'share_earn_group_name', __( 'Affiliate group name for sharers', 'woocommerce-smart-affiliate-manager' ), 'text' );
 			wsam_input_row( $settings, 'share_earn_max_recipients', __( 'Max email recipients per send', 'woocommerce-smart-affiliate-manager' ) );
 			wsam_input_row( $settings, 'share_earn_max_emails_per_day', __( 'Max share emails per customer per day (0 = unlimited)', 'woocommerce-smart-affiliate-manager' ) );
@@ -263,7 +329,7 @@ endif;
 				<th><?php esc_html_e( 'Box intro text', 'woocommerce-smart-affiliate-manager' ); ?></th>
 				<td>
 					<textarea name="share_earn_intro" rows="2" class="large-text"><?php echo esc_textarea( $settings->get( 'share_earn_intro' ) ); ?></textarea>
-					<p class="description"><?php esc_html_e( 'Blank uses an automatic sentence that states the current commission rate.', 'woocommerce-smart-affiliate-manager' ); ?></p>
+					<p class="description"><?php esc_html_e( 'Blank uses an automatic sentence that states the current commission rate (or, in points mode, the points the product earns).', 'woocommerce-smart-affiliate-manager' ); ?></p>
 				</td>
 			</tr>
 			<tr>
@@ -296,6 +362,21 @@ endif;
 			);
 			?>
 		</p>
+		<script>
+		( function () {
+			var sel = document.getElementById( 'wsam_share_earn_reward' );
+			if ( ! sel ) { return; }
+			function sync() {
+				var pts = 'points' === sel.value || 'loyalty' === sel.value || 'yith' === sel.value;
+				document.querySelectorAll( '.wsam-points-row' ).forEach( function ( r ) { r.style.display = pts ? '' : 'none'; } );
+				// Smart Loyalty points use Smart Loyalty's own points value.
+				document.querySelectorAll( '.wsam-ppc-row' ).forEach( function ( r ) { r.style.display = ( 'points' === sel.value || 'yith' === sel.value ) ? '' : 'none'; } );
+				document.querySelectorAll( '.wsam-cash-rate-row' ).forEach( function ( r ) { r.style.display = pts ? 'none' : ''; } );
+			}
+			sel.addEventListener( 'change', sync );
+			sync();
+		} )();
+		</script>
 
 		</div>
 

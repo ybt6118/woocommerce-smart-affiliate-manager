@@ -34,6 +34,7 @@ if ( $delete ) {
 	// Remove any options we created.
 	delete_option( 'wsam_db_version' );
 	delete_option( 'wsam_flushed_rewrites' );
+	delete_option( 'wsam_completed_only_migration' );
 	delete_option( 'wsam_credit_endpoint_version' );
 
 	// Remove the custom role.

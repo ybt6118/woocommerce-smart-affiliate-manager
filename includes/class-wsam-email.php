@@ -45,7 +45,6 @@ class WSAM_Email {
 
 		add_action( 'wsam_affiliate_created', array( $this, 'on_affiliate_created' ), 10, 2 );
 		add_action( 'wsam_affiliate_status_changed', array( $this, 'on_affiliate_status' ), 10, 2 );
-		add_action( 'wsam_referral_created', array( $this, 'on_referral_created' ), 10, 2 );
 		add_action( 'wsam_referral_status_changed', array( $this, 'on_referral_status' ), 10, 2 );
 		add_action( 'wsam_payout_paid', array( $this, 'on_payout_paid' ), 10, 2 );
 		add_action( 'wsam_link_status_changed', array( $this, 'on_link_status' ), 10, 2 );
@@ -111,27 +110,16 @@ class WSAM_Email {
 				'body'         => __( "Hi {name},\n\nThank you for your interest. Unfortunately your affiliate application was not approved at this time.", 'woocommerce-smart-affiliate-manager' ),
 				'placeholders' => array(),
 			),
-			'referral_new' => array(
-				'label'        => __( 'New referral', 'woocommerce-smart-affiliate-manager' ),
-				'audience'     => 'affiliate',
-				'subject'      => __( 'You earned a new referral', 'woocommerce-smart-affiliate-manager' ),
-				'body'         => __( "Hi {name},\n\nGood news! You have a new referral with a pending commission of {amount}.", 'woocommerce-smart-affiliate-manager' ),
-				'placeholders' => array(
-					'{amount}'       => __( 'Commission amount', 'woocommerce-smart-affiliate-manager' ),
-					'{order_number}' => __( 'Order number', 'woocommerce-smart-affiliate-manager' ),
-				),
-				'note'         => __( 'Not sent to Share & Earn sharers paid in store credit — they get the "Store credit earned" email instead.', 'woocommerce-smart-affiliate-manager' ),
-			),
 			'referral_approved' => array(
-				'label'        => __( 'Commission approved', 'woocommerce-smart-affiliate-manager' ),
+				'label'        => __( 'Commission earned (order completed)', 'woocommerce-smart-affiliate-manager' ),
 				'audience'     => 'affiliate',
-				'subject'      => __( 'A commission was approved', 'woocommerce-smart-affiliate-manager' ),
-				'body'         => __( "Hi {name},\n\nA commission of {amount} has been approved and is now eligible for payout.", 'woocommerce-smart-affiliate-manager' ),
+				'subject'      => __( 'You earned a commission', 'woocommerce-smart-affiliate-manager' ),
+				'body'         => __( "Hi {name},\n\nGood news! Order {order_number} is completed and you earned a commission of {amount}. It is now eligible for payout.", 'woocommerce-smart-affiliate-manager' ),
 				'placeholders' => array(
 					'{amount}'       => __( 'Commission amount', 'woocommerce-smart-affiliate-manager' ),
 					'{order_number}' => __( 'Order number', 'woocommerce-smart-affiliate-manager' ),
 				),
-				'note'         => __( 'Not sent to Share & Earn sharers paid in store credit.', 'woocommerce-smart-affiliate-manager' ),
+				'note'         => __( 'Sent only when the order is Completed. Not sent to Share & Earn sharers paid in store credit.', 'woocommerce-smart-affiliate-manager' ),
 			),
 			'payout_paid' => array(
 				'label'        => __( 'Payout sent', 'woocommerce-smart-affiliate-manager' ),
@@ -588,36 +576,6 @@ class WSAM_Email {
 	}
 
 	/**
-	 * New referral generated -> notify affiliate.
-	 *
-	 * @param int   $referral_id Referral id.
-	 * @param array $data        Data.
-	 */
-	public function on_referral_created( $referral_id, $data ) {
-		if ( ! $this->affiliate_enabled() ) {
-			return;
-		}
-		$affiliate = ( new WSAM_Affiliate() )->get( $data['affiliate_id'] );
-		if ( $this->is_credit_sharer( $affiliate ) ) {
-			return; // Rewarded in credit — the credit_earned email covers it.
-		}
-		$to = $this->affiliate_email( $affiliate );
-		if ( ! $to ) {
-			return;
-		}
-		$referral = ( new WSAM_Referral() )->get( $referral_id );
-		self::send_template(
-			'referral_new',
-			$to,
-			array(
-				'name'         => $this->affiliate_name( $affiliate ),
-				'amount'       => self::money( (float) $data['commission_amount'] ),
-				'order_number' => $this->order_number( $referral ),
-			)
-		);
-	}
-
-	/**
 	 * Referral status changed -> notify affiliate on approval.
 	 *
 	 * @param int    $referral_id Referral id.
@@ -630,6 +588,12 @@ class WSAM_Email {
 		$referral  = ( new WSAM_Referral() )->get( $referral_id );
 		$affiliate = $referral ? ( new WSAM_Affiliate() )->get( $referral->affiliate_id ) : null;
 		if ( ! $referral || $this->is_credit_sharer( $affiliate ) ) {
+			return;
+		}
+		// Only email once the order is Completed (e.g. not when an admin
+		// approves a commission on an order that is still Processing).
+		$order = ( $referral->order_id && function_exists( 'wc_get_order' ) ) ? wc_get_order( (int) $referral->order_id ) : false;
+		if ( $order && 'completed' !== $order->get_status() ) {
 			return;
 		}
 		$to = $this->affiliate_email( $affiliate );

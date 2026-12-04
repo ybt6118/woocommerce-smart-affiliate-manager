@@ -47,6 +47,41 @@ class WSAM_Reports {
 	}
 
 	/**
+	 * Total sales from referred orders: the order amount without shipping,
+	 * for every referral in the date range except rejected ones (cancelled or
+	 * refunded orders).
+	 *
+	 * @since 1.17.0
+	 * @param string $date_from Y-m-d.
+	 * @param string $date_to   Y-m-d.
+	 * @return float
+	 */
+	public function total_sales( $date_from = '', $date_to = '' ) {
+		global $wpdb;
+		$table  = WSAM_Database::referrals();
+		$where  = "WHERE status <> 'rejected'";
+		$params = array();
+		if ( $date_from ) {
+			$where   .= ' AND created_at >= %s';
+			$params[] = $date_from . ' 00:00:00';
+		}
+		if ( $date_to ) {
+			$where   .= ' AND created_at <= %s';
+			$params[] = $date_to . ' 23:59:59';
+		}
+		$sql = "SELECT order_id, order_total FROM {$table} {$where}";
+		if ( $params ) {
+			$sql = $wpdb->prepare( $sql, $params ); // phpcs:ignore WordPress.DB.PreparedSQL
+		}
+		$total = 0.0;
+		foreach ( (array) $wpdb->get_results( $sql ) as $row ) { // phpcs:ignore WordPress.DB.PreparedSQL
+			$amounts = self::order_amounts( $row->order_id, (float) $row->order_total );
+			$total  += $amounts['subtotal'];
+		}
+		return $total;
+	}
+
+	/**
 	 * Conversion rate as a percentage (referrals / clicks).
 	 *
 	 * @param int $affiliate_id Affiliate id (0 = all).
@@ -120,13 +155,68 @@ class WSAM_Reports {
 	}
 
 	/**
+	 * Split an order's amount into the part commission is based on and the
+	 * shipping cost. Shipping (incl. any shipping tax) is never commissionable,
+	 * so the sub-total is the order total minus shipping. Cached per request.
+	 *
+	 * @since 1.14.0
+	 * @param int        $order_id     Order ID.
+	 * @param float|null $stored_total Order total saved on the referral (fallback when the order no longer exists).
+	 * @return array { subtotal: float, shipping: float, total: float }
+	 */
+	public static function order_amounts( $order_id, $stored_total = null ) {
+		static $cache = array();
+		$order_id = (int) $order_id;
+		$key      = $order_id . ':' . ( null === $stored_total ? 'n' : (string) $stored_total );
+		if ( isset( $cache[ $key ] ) ) {
+			return $cache[ $key ];
+		}
+		$total    = (float) $stored_total;
+		$shipping = 0.0;
+		$order    = ( $order_id && function_exists( 'wc_get_order' ) ) ? wc_get_order( $order_id ) : false;
+		if ( $order instanceof WC_Order ) {
+			$shipping = (float) $order->get_shipping_total() + (float) $order->get_shipping_tax();
+			if ( null === $stored_total ) {
+				$total = (float) $order->get_total();
+			}
+		}
+		$result        = array(
+			'subtotal' => max( 0.0, $total - $shipping ),
+			'shipping' => $shipping,
+			'total'    => $total,
+		);
+		$cache[ $key ] = $result;
+		return $result;
+	}
+
+	/**
+	 * Admin link to edit an order (works with legacy posts and HPOS).
+	 *
+	 * @since 1.14.0
+	 * @param int $order_id Order ID.
+	 * @return string URL, or '' when there is no order.
+	 */
+	public static function order_edit_url( $order_id ) {
+		$order_id = (int) $order_id;
+		if ( ! $order_id ) {
+			return '';
+		}
+		$order = function_exists( 'wc_get_order' ) ? wc_get_order( $order_id ) : false;
+		if ( $order instanceof WC_Order ) {
+			return (string) $order->get_edit_order_url();
+		}
+		return admin_url( 'post.php?post=' . $order_id . '&action=edit' );
+	}
+
+	/**
 	 * Unique customers referred by each affiliate (approved + paid referrals,
 	 * matching the "Approved + Paid Earnings" column). Customers are grouped
 	 * by phone number (or name when there is no phone).
 	 *
 	 * @since 1.8.7
 	 * @param int[] $affiliate_ids Affiliate IDs.
-	 * @return array affiliate_id => list of array( name, phone, orders ), most orders first.
+	 * @return array affiliate_id => list of array( name, phone, orders, order_rows ), most orders first.
+	 *               order_rows is a list of array( order_id, subtotal, shipping, commission ) (since 1.14.0; commission since 1.16.0).
 	 */
 	public function affiliate_customers( array $affiliate_ids ) {
 		global $wpdb;
@@ -138,7 +228,7 @@ class WSAM_Reports {
 		$placeholders = implode( ',', array_fill( 0, count( $affiliate_ids ), '%d' ) );
 		$rows         = $wpdb->get_results( // phpcs:ignore WordPress.DB.PreparedSQL
 			$wpdb->prepare( // phpcs:ignore WordPress.DB.PreparedSQL
-				"SELECT affiliate_id, order_id FROM {$ref} WHERE affiliate_id IN ({$placeholders}) AND status IN ('approved','paid') ORDER BY created_at DESC",
+				"SELECT affiliate_id, order_id, order_total, commission_amount FROM {$ref} WHERE affiliate_id IN ({$placeholders}) AND status IN ('approved','paid') ORDER BY created_at DESC",
 				$affiliate_ids
 			)
 		);
@@ -156,9 +246,17 @@ class WSAM_Reports {
 					'name'   => $name,
 					'phone'  => $phone,
 					'orders' => 0,
+					'order_rows' => array(),
 				);
 			}
 			++$out[ $aid ][ $key ]['orders'];
+			$amounts = self::order_amounts( $row->order_id, (float) $row->order_total );
+			$out[ $aid ][ $key ]['order_rows'][] = array(
+				'order_id' => (int) $row->order_id,
+				'subtotal' => $amounts['subtotal'],
+				'shipping' => $amounts['shipping'],
+				'commission' => (float) $row->commission_amount,
+			);
 		}
 		foreach ( $out as $aid => $list ) {
 			$list = array_values( $list );

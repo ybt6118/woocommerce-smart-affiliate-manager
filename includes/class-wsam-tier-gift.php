@@ -2,13 +2,14 @@
 /**
  * Tier free gift.
  *
- * Since 1.8.0 a tier can carry a free gift: one product (and a quantity) that
- * is added to the cart at no charge for customers referred by an affiliate in
- * that tier, once the cart reaches the tier's minimum spend.
+ * Since 1.8.0 a tier can carry a free gift; since 1.12.0 it can carry several
+ * (each a product with a quantity). They are added to the cart at no charge for
+ * customers referred by an affiliate in that tier, once the cart reaches the
+ * tier's minimum spend.
  *
  * The gift is a normal order line priced at 0, so WooCommerce reduces (and on
  * cancel/refund restores) its stock exactly as for any other product. Gift
- * lines never earn commission. If there is not enough stock the gift is
+ * lines never earn commission. If there is not enough stock that gift is
  * skipped and the customer sees a notice. The gift cannot be removed or have
  * its quantity changed by the customer.
  *
@@ -83,7 +84,7 @@ class WSAM_Tier_Gift {
 			return null;
 		}
 		$group = ( new WSAM_Affiliate_Groups() )->get( (int) $affiliate->group_id );
-		if ( ! $group || empty( $group->gift_product_id ) ) {
+		if ( ! $group || ! WSAM_Affiliate_Groups::get_gifts( $group ) ) {
 			$group = null;
 		}
 		/**
@@ -141,52 +142,57 @@ class WSAM_Tier_Gift {
 			}
 		}
 
-		$want    = null; // array( product, qty ) when the gift should be in the cart.
-		$product = null;
+		// Gifts that should be in the cart: product id => array( product, qty ).
+		$want = array();
 		if ( $group && $paid_total > 0 ) {
-			$product = wc_get_product( (int) $group->gift_product_id );
-			$qty     = max( 1, (int) ( isset( $group->gift_qty ) ? $group->gift_qty : 1 ) );
-			$min     = (float) ( isset( $group->gift_min_spend ) ? $group->gift_min_spend : 0 );
-
-			if ( $product instanceof WC_Product && $product->exists() && ( $paid_total + 0.00001 ) >= $min ) {
-				if ( $this->has_stock_for_gift( $cart, $product, $qty ) ) {
-					$want = array(
-						'product' => $product,
-						'qty'     => $qty,
-					);
-				} else {
-					$this->notice(
-						sprintf(
-							/* translators: %s: gift product name. */
-							__( 'Sorry, your free gift (%s) is out of stock, so it could not be added to this order.', 'woocommerce-smart-affiliate-manager' ),
-							$product->get_name()
-						)
-					);
+			$min = (float) ( isset( $group->gift_min_spend ) ? $group->gift_min_spend : 0 );
+			if ( ( $paid_total + 0.00001 ) >= $min ) {
+				foreach ( WSAM_Affiliate_Groups::get_gifts( $group ) as $gift ) {
+					$product = wc_get_product( (int) $gift['product_id'] );
+					if ( ! $product instanceof WC_Product || ! $product->exists() ) {
+						continue;
+					}
+					$qty = max( 1, (int) $gift['qty'] );
+					if ( $this->has_stock_for_gift( $cart, $product, $qty ) ) {
+						$want[ (int) $product->get_id() ] = array(
+							'product' => $product,
+							'qty'     => $qty,
+						);
+					} else {
+						$this->notice(
+							sprintf(
+								/* translators: %s: gift product name. */
+								__( 'Sorry, your free gift (%s) is out of stock, so it could not be added to this order.', 'woocommerce-smart-affiliate-manager' ),
+								$product->get_name()
+							)
+						);
+					}
 				}
 			}
 		}
 
 		$changed = false;
-		$want_id = $want ? (int) $want['product']->get_id() : 0;
-		$kept    = false;
+		$kept    = array();
 
 		foreach ( $gift_lines as $key => $cart_item ) {
 			$line_id = ! empty( $cart_item['variation_id'] ) ? (int) $cart_item['variation_id'] : (int) $cart_item['product_id'];
-			$keep    = $want && ! $kept && $line_id === $want_id && (int) $cart_item[ self::ITEM_KEY ] === (int) $group->id;
+			$keep    = $group && isset( $want[ $line_id ] ) && ! isset( $kept[ $line_id ] ) && (int) $cart_item[ self::ITEM_KEY ] === (int) $group->id;
 			if ( ! $keep ) {
 				$cart->remove_cart_item( $key );
 				$changed = true;
 				continue;
 			}
-			$kept = true;
-			if ( (int) $cart_item['quantity'] !== $want['qty'] ) {
-				$cart->set_quantity( $key, $want['qty'], false );
+			$kept[ $line_id ] = true;
+			if ( (int) $cart_item['quantity'] !== $want[ $line_id ]['qty'] ) {
+				$cart->set_quantity( $key, $want[ $line_id ]['qty'], false );
 				$changed = true;
 			}
 		}
 
-		if ( $want && ! $kept && $this->add_gift( $cart, $want['product'], $want['qty'], (int) $group->id ) ) {
-			$changed = true;
+		foreach ( $want as $line_id => $w ) {
+			if ( ! isset( $kept[ $line_id ] ) && $this->add_gift( $cart, $w['product'], $w['qty'], (int) $group->id ) ) {
+				$changed = true;
+			}
 		}
 
 		if ( $changed ) {

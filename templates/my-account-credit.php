@@ -28,12 +28,12 @@ $wsam_now       = current_time( 'mysql' );
 	<div class="wsam-credit-summary">
 		<div class="wsam-credit-summary-main">
 			<span class="wsam-credit-summary-label"><?php esc_html_e( 'Available to spend', 'woocommerce-smart-affiliate-manager' ); ?></span>
-			<span class="wsam-credit-summary-amount"><?php echo wp_kses_post( wc_price( $balance ) ); ?></span>
+			<span class="wsam-credit-summary-amount"><?php echo wp_kses_post( WSAM_Points::price( $balance ) ); ?></span>
 		</div>
 		<?php if ( $pending > 0 ) : ?>
 			<div class="wsam-credit-summary-side">
 				<span class="wsam-credit-summary-label"><?php esc_html_e( 'Still clearing', 'woocommerce-smart-affiliate-manager' ); ?></span>
-				<span class="wsam-credit-summary-sub"><?php echo wp_kses_post( wc_price( $pending ) ); ?></span>
+				<span class="wsam-credit-summary-sub"><?php echo wp_kses_post( WSAM_Points::price( $pending ) ); ?></span>
 			</div>
 		<?php endif; ?>
 		<?php if ( $expiry ) : ?>
@@ -111,10 +111,10 @@ $wsam_now       = current_time( 'mysql' );
 						<?php endif; ?>
 					</td>
 					<td data-title="<?php esc_attr_e( 'Amount', 'woocommerce-smart-affiliate-manager' ); ?>">
-						<?php echo wp_kses_post( ( $is_lot ? '+ ' : '&minus; ' ) . wc_price( (float) $row->amount ) ); ?>
+						<?php echo wp_kses_post( ( $is_lot ? '+ ' : '&minus; ' ) . WSAM_Points::price( (float) $row->amount ) ); ?>
 					</td>
 					<td data-title="<?php esc_attr_e( 'Unspent', 'woocommerce-smart-affiliate-manager' ); ?>">
-						<?php echo ( $is_lot && ! $lapsed ) ? wp_kses_post( wc_price( (float) $row->remaining ) ) : '&mdash;'; ?>
+						<?php echo ( $is_lot && ! $lapsed ) ? wp_kses_post( WSAM_Points::price( (float) $row->remaining ) ) : '&mdash;'; ?>
 					</td>
 					<td data-title="<?php esc_attr_e( 'Status', 'woocommerce-smart-affiliate-manager' ); ?>">
 						<?php

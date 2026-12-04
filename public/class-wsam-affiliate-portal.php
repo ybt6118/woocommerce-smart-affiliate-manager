@@ -299,6 +299,13 @@ class WSAM_Affiliate_Portal {
 			return;
 		}
 
+		// Payment email is compulsory (since 1.8.15).
+		$payment_email = isset( $raw['payment_email'] ) ? sanitize_email( trim( $raw['payment_email'] ) ) : '';
+		if ( '' === $payment_email || ! is_email( $payment_email ) ) {
+			$this->set_flash( 'error', __( 'Please enter a valid payment email.', 'woocommerce-smart-affiliate-manager' ) );
+			return;
+		}
+
 		// Resolve or create the user account.
 		$new_account = false;
 		if ( is_user_logged_in() ) {
@@ -351,7 +358,7 @@ class WSAM_Affiliate_Portal {
 		$id = ( new WSAM_Affiliate() )->create(
 			array(
 				'user_id'             => $user_id,
-				'payment_email'       => isset( $raw['payment_email'] ) ? sanitize_email( $raw['payment_email'] ) : $email,
+				'payment_email'       => $payment_email,
 				'bank_name'           => $bank_name,
 				'bank_account_name'   => $bank_account_name,
 				'bank_account_number' => $bank_account_number,
@@ -545,7 +552,12 @@ class WSAM_Affiliate_Portal {
 		 */
 		$fields = array();
 		if ( isset( $raw['payment_email'] ) ) {
-			$fields['payment_email'] = sanitize_email( $raw['payment_email'] );
+			$payment_email = sanitize_email( trim( $raw['payment_email'] ) );
+			if ( '' === $payment_email || ! is_email( $payment_email ) ) {
+				$this->set_flash( 'error', __( 'Please enter a valid payment email. Your details were not saved.', 'woocommerce-smart-affiliate-manager' ) );
+				return;
+			}
+			$fields['payment_email'] = $payment_email;
 		}
 		if ( isset( $raw['bank_name'] ) ) {
 			$fields['bank_name'] = sanitize_text_field( $raw['bank_name'] );

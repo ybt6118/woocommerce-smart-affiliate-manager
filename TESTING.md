@@ -7,7 +7,7 @@
 3. Create two pages and add the shortcodes:
    - **Affiliate Signup** → `[wsam_affiliate_registration]`
    - **Affiliate Portal** → `[wsam_affiliate_portal]`
-4. Go to **Smart Affiliate → Settings** and confirm the program is enabled. For faster testing you can enable *Auto-approve affiliates* and *Auto-approve referrals*.
+4. Go to **Smart Affiliate → Settings** and confirm the program is enabled. For faster testing you can enable *Auto-approve affiliates*.
 5. Create at least two products (Product A, Product B) in different categories (Category X, Category Y).
 
 ## Preparing an affiliate
@@ -59,7 +59,7 @@
 ## Case 6 — Refund adjusts commission
 
 1. Take any order that generated a referral and change its status to **Refunded** (or Cancelled / Failed).
-2. **Expected:** the associated referral status becomes **rejected** in the Referrals list (unless it was already `paid`). Moving an order to **Completed/Processing** approves a pending referral.
+2. **Expected:** the associated referral status becomes **rejected** in the Referrals list (unless it was already `paid`). Moving an order to **Completed** approves a pending referral (and emails the affiliate); **Processing** keeps it pending.
 
 ## Case 7 — Self-referral protection
 
@@ -140,7 +140,7 @@ Setup: **Smart Affiliate → Settings → Share & Earn** (on by default at 5%). 
 3. **WhatsApp** — click WhatsApp. `wa.me` opens with the pre-filled message containing the link. A `whatsapp` row appears under **Share & Earn → Recent shares**.
 4. **Copy link** — click Copy link. The link is copied, feedback shows "Link copied!", and a `copy` row is logged.
 5. **Email** — click Email, enter two addresses plus a note, send. Both receive the HTML email (Reply-To is the sharer). One `email` row is logged with `recipients = 2`. Entering your own account or payout email is silently dropped. Exceeding **Max share emails per customer per day** returns a friendly limit message and does *not* consume the allowance.
-6. **Commission** — open the shared link in a clean browser (or incognito), buy the product, and set the order to Processing/Completed. A referral is created for the sharer at the **Share & Earn rate**, not the global affiliate rate — including on products or categories that carry their own affiliate commission override.
+6. **Commission** — open the shared link in a clean browser (or incognito), buy the product, and set the order to Completed. A referral is created for the sharer at the **Share & Earn rate**, not the global affiliate rate — including on products or categories that carry their own affiliate commission override.
 7. **Product scope** — add a second, unshared product to the same order. Only the shared product earns commission (product links are item-scoped).
 8. **Self-referral** — buy through your own link while logged in as the sharer. No referral is created and the order gets a "Self-referral detected" note (unless **Allow self-referrals** is on).
 9. **Portal** — on the portal page, the **Shares** tab lists the share history with channel badges and a Copy button per link.

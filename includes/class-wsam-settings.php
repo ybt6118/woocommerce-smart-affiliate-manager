@@ -38,7 +38,6 @@ class WSAM_Settings {
 			'referral_param'           => 'ref',
 			'attribution_rule'         => 'last', // first|last|cookie_wins|coupon_wins.
 			'auto_approve_affiliates'  => 0,
-			'auto_approve_referrals'   => 0,
 
 			// Links.
 			'allow_product_links'      => 1,
@@ -161,6 +160,15 @@ class WSAM_Settings {
 			 * it tick the box under Settings > Share & Earn.
 			 */
 			'share_earn_new_customers_only' => 0,
+			/*
+			 * Points mode (share_earn_reward = 'points'). Points sit on the
+			 * store-credit ledger: points_per_currency points = 1 unit of
+			 * store currency. The store-wide rule applies when neither the
+			 * product nor its category has its own rule.
+			 */
+			'points_per_currency'      => 100,
+			'points_store_type'        => 'percentage',
+			'points_store_value'       => 5,
 			'credit_allow_redemption'  => 1,
 			// Apply a customer's balance automatically at the cart. Required
 			// for the block cart/checkout, which has no place for our button.

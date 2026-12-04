@@ -26,6 +26,11 @@ class WSAM_Tracking {
 	const COOKIE_LINK = 'wsam_link';
 
 	/**
+	 * Order meta: JSON list of items left out of the commission (since 1.17.0).
+	 */
+	const EXCLUSIONS_META = '_wsam_commission_exclusions';
+
+	/**
 	 * Settings.
 	 *
 	 * @var WSAM_Settings
@@ -73,8 +78,8 @@ class WSAM_Tracking {
 		add_action( 'woocommerce_store_api_checkout_order_processed', array( $this, 'process_order' ), 20, 1 );
 
 		// Referral status mapping on order status changes.
+		// Commissions are approved only when the order is marked Completed.
 		add_action( 'woocommerce_order_status_completed', array( $this, 'on_order_completed' ), 10, 1 );
-		add_action( 'woocommerce_order_status_processing', array( $this, 'on_order_completed' ), 10, 1 );
 		add_action( 'woocommerce_order_status_refunded', array( $this, 'on_order_rejected' ), 10, 1 );
 		add_action( 'woocommerce_order_status_cancelled', array( $this, 'on_order_rejected' ), 10, 1 );
 		/*
@@ -82,7 +87,7 @@ class WSAM_Tracking {
 		 * routinely retried, and rejecting here would permanently void the
 		 * commission on a sale that then goes through. The referral simply stays
 		 * pending — it is not payable in that state — and is approved normally
-		 * if the order later reaches processing/completed.
+		 * if the order later reaches completed.
 		 */
 	}
 
@@ -592,6 +597,57 @@ class WSAM_Tracking {
 	}
 
 	/**
+	 * Why an order line earns no commission, or '' when it does.
+	 *
+	 * @since 1.17.0
+	 * @param WC_Order_Item_Product $item      Line item.
+	 * @param object                $affiliate Affiliate row.
+	 * @param object|null           $link      Link row.
+	 * @return string '', 'gift', 'tier' or 'link'.
+	 */
+	private function item_exclusion_reason( $item, $affiliate, $link ) {
+		if ( $item->get_meta( WSAM_Tier_Gift::ORDER_META ) ) {
+			return 'gift';
+		}
+		$product_id = $item->get_variation_id() ? $item->get_variation_id() : $item->get_product_id();
+		if ( ( new WSAM_Affiliate_Groups() )->is_excluded_for_affiliate( $affiliate, $product_id ) ) {
+			return 'tier';
+		}
+		if ( $link && in_array( $link->link_type, array( 'product', 'category' ), true ) && ! $this->is_item_eligible( $product_id, $link ) ) {
+			return 'link';
+		}
+		return '';
+	}
+
+	/**
+	 * Order items that are left out of the commission, with the reason.
+	 * Shipping is never commissionable and is not listed here.
+	 *
+	 * @since 1.17.0
+	 * @param WC_Order    $order     Order.
+	 * @param object      $affiliate Affiliate row.
+	 * @param object|null $link      Link row.
+	 * @return array List of array( name, qty, reason ) where reason is gift|tier|link.
+	 */
+	public function commission_exclusions( $order, $affiliate, $link = null ) {
+		$out = array();
+		foreach ( $order->get_items() as $item ) {
+			if ( ! $item instanceof WC_Order_Item_Product ) {
+				continue;
+			}
+			$reason = $this->item_exclusion_reason( $item, $affiliate, $link );
+			if ( '' !== $reason ) {
+				$out[] = array(
+					'name'   => wp_strip_all_tags( $item->get_name() ),
+					'qty'    => (int) $item->get_quantity(),
+					'reason' => $reason,
+				);
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * Build the commission for an order and create a referral record, storing
 	 * attribution metadata on the order.
 	 *
@@ -624,23 +680,33 @@ class WSAM_Tracking {
 			if ( ! $item instanceof WC_Order_Item_Product ) {
 				continue;
 			}
-			// Free tier gifts never earn commission.
-			if ( $item->get_meta( WSAM_Tier_Gift::ORDER_META ) ) {
+			// Free tier gifts, tier-excluded products/categories and items outside a
+			// product/category link never earn commission.
+			if ( '' !== $this->item_exclusion_reason( $item, $affiliate, $link ) ) {
 				continue;
 			}
 			$product_id = $item->get_variation_id() ? $item->get_variation_id() : $item->get_product_id();
 			$match_id   = $item->get_product_id();
 
-			// If link is product/category specific, only its eligible items earn commission.
-			if ( $link && in_array( $link->link_type, array( 'product', 'category' ), true ) ) {
-				if ( ! $this->is_item_eligible( $product_id, $link ) ) {
-					continue;
-				}
-			}
-
 			$base = $commission->line_item_base( $item, $order );
 			$rate = $commission->resolve_rate( $affiliate, $match_id, $link );
 			$amt  = $commission->calculate_amount( $base, $rate['type'], $rate['rate'] );
+
+			/**
+			 * Filter the commission for one order line. Share & Earn points
+			 * use this to apply product / category / store-wide point rules.
+			 *
+			 * @since 1.9.0
+			 *
+			 * @param float                 $amt        Commission for the line.
+			 * @param WC_Order_Item_Product $item       Line item.
+			 * @param WC_Order              $order      Order.
+			 * @param object                $affiliate  Affiliate row.
+			 * @param object|null           $link       Link row.
+			 * @param float                 $base       Commissionable line amount.
+			 * @param int                   $match_id   Parent product id.
+			 */
+			$amt = max( 0, (float) apply_filters( 'wsam_line_item_commission', $amt, $item, $order, $affiliate, $link, $base, $match_id ) );
 
 			$total_base += $base;
 			$total_comm += $amt;
@@ -653,8 +719,9 @@ class WSAM_Tracking {
 
 		$flagged = $this->is_suspicious( $affiliate, $order );
 
-		$auto_approve = $this->settings->is_enabled( 'auto_approve_referrals' );
-		$status       = $auto_approve ? 'approved' : 'pending';
+		// Always pending: the commission is approved only once the order is
+		// marked Completed (see on_order_completed()).
+		$status = 'pending';
 
 		$referral_id = ( new WSAM_Referral() )->create(
 			array(
@@ -682,6 +749,8 @@ class WSAM_Tracking {
 		$order->update_meta_data( '_wsam_affiliate_id', (int) $affiliate->id );
 		$order->update_meta_data( '_wsam_referral_id', (int) $referral_id );
 		$order->update_meta_data( '_wsam_referral_source', $source );
+		// Snapshot of the items left out of the commission (shown in the CSV export remark).
+		$order->update_meta_data( self::EXCLUSIONS_META, wp_json_encode( $this->commission_exclusions( $order, $affiliate, $link ) ) );
 		if ( $link ) {
 			$order->update_meta_data( '_wsam_link_id', (int) $link->id );
 		}
@@ -691,7 +760,7 @@ class WSAM_Tracking {
 				__( 'WSAM: Order attributed to affiliate %1$s via %2$s. Pending commission: %3$s.', 'woocommerce-smart-affiliate-manager' ),
 				esc_html( $affiliate->affiliate_code ),
 				esc_html( $source ),
-				wp_strip_all_tags( wc_price( $total_comm ) )
+				( new WSAM_Points() )->applies_to( $affiliate ) ? WSAM_Points::plain( $total_comm ) : wp_strip_all_tags( wc_price( $total_comm ) )
 			)
 		);
 		if ( $flagged ) {
@@ -1152,7 +1221,8 @@ class WSAM_Tracking {
 	 * --------------------------------------------------------------------- */
 
 	/**
-	 * On order completed/processing: approve pending referrals (unless auto rules already set).
+	 * On order completed: approve the order's pending referrals. Orders that are
+	 * only Processing (or on hold, etc.) keep their commission pending.
 	 *
 	 * @param int $order_id Order id.
 	 */

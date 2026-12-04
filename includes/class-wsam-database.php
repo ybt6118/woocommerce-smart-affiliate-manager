@@ -24,7 +24,19 @@ class WSAM_Database {
 	/**
 	 * Current schema version. Bump when tables change.
 	 */
-	const DB_VERSION = '1.8.12';
+	const DB_VERSION = '1.12.0';
+
+	/**
+	 * One-time clean-up flag for "approve only completed orders" (1.15.0).
+	 */
+	const COMPLETED_ONLY_OPTION  = 'wsam_completed_only_migration';
+	const COMPLETED_ONLY_VERSION = '1';
+
+	/**
+	 * One-time data repair marker (see repair_affiliate_rows()).
+	 */
+	const REPAIR_OPTION  = 'wsam_data_repair';
+	const REPAIR_VERSION = '1.8.15';
 
 	/**
 	 * Get a fully-qualified table name with prefix.
@@ -213,6 +225,9 @@ class WSAM_Database {
 			gift_product_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
 			gift_qty INT NOT NULL DEFAULT 1,
 			gift_min_spend DECIMAL(15,4) NOT NULL DEFAULT 0,
+			gifts LONGTEXT NULL,
+			excluded_products TEXT NULL,
+			excluded_categories TEXT NULL,
 			created_at DATETIME NOT NULL DEFAULT '0000-00-00 00:00:00',
 			updated_at DATETIME NOT NULL DEFAULT '0000-00-00 00:00:00',
 			PRIMARY KEY  (id)
@@ -297,6 +312,92 @@ class WSAM_Database {
 	public static function maybe_upgrade() {
 		if ( get_option( self::DB_VERSION_OPTION ) !== self::DB_VERSION ) {
 			self::create_tables();
+		}
+		if ( get_option( self::REPAIR_OPTION ) !== self::REPAIR_VERSION ) {
+			self::repair_affiliate_rows();
+			update_option( self::REPAIR_OPTION, self::REPAIR_VERSION, false );
+		}
+		if ( get_option( self::COMPLETED_ONLY_OPTION ) !== self::COMPLETED_ONLY_VERSION ) {
+			// WooCommerce is not loaded yet at this point; run once it is.
+			add_action( 'woocommerce_init', array( __CLASS__, 'revert_unfinished_order_approvals' ) );
+		}
+	}
+
+	/**
+	 * One-time clean-up for 1.15.0, when commissions started being approved
+	 * only for Completed orders. Referrals that earlier versions approved while
+	 * the order was still Processing (or on hold) go back to "pending", and are
+	 * approved again, with the affiliate email, when the order is Completed.
+	 * Paid referrals, referrals in an open payout batch and referrals whose
+	 * order no longer exists are left alone. Runs once.
+	 *
+	 * @since 1.15.0
+	 */
+	public static function revert_unfinished_order_approvals() {
+		if ( ! function_exists( 'wc_get_orders' ) || ! function_exists( 'wc_get_order_statuses' ) ) {
+			return;
+		}
+		global $wpdb;
+		$table = self::referrals();
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) !== $table ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			return;
+		}
+
+		$rows = $wpdb->get_results( "SELECT id, order_id FROM {$table} WHERE status = 'approved' AND order_id > 0" ); // phpcs:ignore WordPress.DB.PreparedSQL,WordPress.DB.DirectDatabaseQuery
+		if ( $rows ) {
+			$in_payout  = array_flip( ( new WSAM_Payout() )->open_payout_referral_ids() );
+			$unfinished = array_values( array_diff( array_keys( wc_get_order_statuses() ), array( 'wc-completed' ) ) );
+			$order_ids  = array_values( array_unique( array_map( 'intval', wp_list_pluck( $rows, 'order_id' ) ) ) );
+
+			$revert_orders = array();
+			foreach ( array_chunk( $order_ids, 200 ) as $chunk ) {
+				$found = wc_get_orders(
+					array(
+						'post__in' => $chunk, // Works with both order storages ('include' does not).
+						'status'   => $unfinished,
+						'limit'    => count( $chunk ),
+						'return'   => 'ids',
+						'orderby'  => 'none',
+					)
+				);
+				foreach ( (array) $found as $oid ) {
+					$revert_orders[ (int) $oid ] = true;
+				}
+			}
+
+			$now = current_time( 'mysql' );
+			foreach ( $rows as $row ) {
+				if ( isset( $revert_orders[ (int) $row->order_id ] ) && ! isset( $in_payout[ (int) $row->id ] ) ) {
+					$wpdb->update( $table, array( 'status' => 'pending', 'updated_at' => $now ), array( 'id' => (int) $row->id, 'status' => 'approved' ), array( '%s', '%s' ), array( '%d', '%s' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				}
+			}
+		}
+		update_option( self::COMPLETED_ONLY_OPTION, self::COMPLETED_ONLY_VERSION, false );
+	}
+
+	/**
+	 * Repair affiliate rows saved by versions before 1.8.15.
+	 *
+	 * A misaligned insert format list stored new affiliates with status "0"
+	 * and a numeric payment email. Status "0" becomes "pending" (so the admin
+	 * reviews them) and a broken payment email falls back to the account email,
+	 * which is what the sign-up form used to save.
+	 */
+	public static function repair_affiliate_rows() {
+		global $wpdb;
+		$table = self::affiliates();
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) !== $table ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			return;
+		}
+
+		// phpcs:disable WordPress.DB.PreparedSQL,WordPress.DB.DirectDatabaseQuery -- table name is internal.
+		$wpdb->query( "UPDATE {$table} SET status = 'pending' WHERE status NOT IN ('pending','approved','rejected','suspended')" );
+
+		$rows = $wpdb->get_results( "SELECT a.id, u.user_email FROM {$table} a LEFT JOIN {$wpdb->users} u ON u.ID = a.user_id WHERE a.payment_email NOT LIKE '%@%'" );
+		// phpcs:enable
+		foreach ( (array) $rows as $row ) {
+			$email = $row->user_email ? sanitize_email( $row->user_email ) : '';
+			$wpdb->update( $table, array( 'payment_email' => $email ), array( 'id' => (int) $row->id ), array( '%s' ), array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		}
 	}
 

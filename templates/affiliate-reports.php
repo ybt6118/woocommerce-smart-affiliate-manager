@@ -14,10 +14,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 ?>
 <div class="wsam-portal wsam-reports">
 	<h3><?php esc_html_e( 'Your Referrals', 'woocommerce-smart-affiliate-manager' ); ?></h3>
+	<p><small><?php esc_html_e( 'Commission is calculated on the product amount only. Shipping is shown separately and is not included in your commission.', 'woocommerce-smart-affiliate-manager' ); ?></small></p>
 	<table class="wsam-table">
 		<thead><tr>
 			<th><?php esc_html_e( 'Order', 'woocommerce-smart-affiliate-manager' ); ?></th>
-			<th><?php esc_html_e( 'Order Amount', 'woocommerce-smart-affiliate-manager' ); ?></th>
+			<th><?php esc_html_e( 'Order Sub-total (excl. shipping)', 'woocommerce-smart-affiliate-manager' ); ?></th>
+			<th><?php esc_html_e( 'Shipping', 'woocommerce-smart-affiliate-manager' ); ?></th>
 			<th><?php esc_html_e( 'Commission', 'woocommerce-smart-affiliate-manager' ); ?></th>
 			<th><?php esc_html_e( 'Status', 'woocommerce-smart-affiliate-manager' ); ?></th>
 			<th><?php esc_html_e( 'Date', 'woocommerce-smart-affiliate-manager' ); ?></th>
@@ -25,9 +27,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 		<tbody>
 		<?php if ( $referrals ) : ?>
 			<?php foreach ( $referrals as $r ) : ?>
+				<?php $wsam_amounts = WSAM_Reports::order_amounts( $r->order_id, (float) $r->order_total ); ?>
 				<tr>
 					<td>#<?php echo (int) $r->order_id; ?></td>
-					<td><?php echo wp_kses_post( wc_price( (float) $r->order_total ) ); ?></td>
+					<td><?php echo wp_kses_post( wc_price( $wsam_amounts['subtotal'] ) ); ?></td>
+					<td><?php echo wp_kses_post( wc_price( $wsam_amounts['shipping'] ) ); ?></td>
 					<td><?php echo wp_kses_post( wc_price( (float) $r->commission_amount ) ); ?>
 						<?php $wsam_note = WSAM_Referral::commission_note( $r, 'portal' ); ?>
 						<?php if ( '' !== $wsam_note ) : ?>
@@ -39,7 +43,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 				</tr>
 			<?php endforeach; ?>
 		<?php else : ?>
-			<tr><td colspan="5"><?php esc_html_e( 'No referrals yet.', 'woocommerce-smart-affiliate-manager' ); ?></td></tr>
+			<tr><td colspan="6"><?php esc_html_e( 'No referrals yet.', 'woocommerce-smart-affiliate-manager' ); ?></td></tr>
 		<?php endif; ?>
 		</tbody>
 	</table>

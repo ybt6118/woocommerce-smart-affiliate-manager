@@ -178,12 +178,18 @@ class WSAM_Admin {
 					$result = WSAM_Email::resend_affiliate_approved( $id );
 					$extra  = array( 'wsam_resend' => $result );
 					// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- nonce checked above.
-					if ( isset( $_GET['return'] ) && 'edit' === sanitize_key( wp_unslash( $_GET['return'] ) ) ) {
-						$extra['action'] = 'edit';
+					$return = isset( $_GET['return'] ) ? sanitize_key( wp_unslash( $_GET['return'] ) ) : '';
+					if ( in_array( $return, array( 'edit', 'view' ), true ) ) {
+						$extra['action'] = $return;
 						$extra['id']     = $id;
 					}
 					$this->redirect_clean( 'wsam-affiliates', $extra );
 					break;
+			}
+			// Return to the details screen when the action was taken from there.
+			$return = isset( $_GET['return'] ) ? sanitize_key( wp_unslash( $_GET['return'] ) ) : '';
+			if ( 'view' === $return && 'delete' !== $action ) {
+				$this->redirect_clean( 'wsam-affiliates', array( 'action' => 'view', 'id' => $id, 'updated' => 1 ) );
 			}
 			$this->redirect_clean( 'wsam-affiliates' );
 		}
@@ -368,6 +374,11 @@ class WSAM_Admin {
 				'can_set_own_slug'=> isset( $_POST['can_set_own_slug'] ) ? (int) wp_unslash( $_POST['can_set_own_slug'] ) : -1,
 			);
 
+			// Payment email is compulsory: a blank or invalid entry keeps the saved one.
+			if ( '' === $fields['payment_email'] || ! is_email( $fields['payment_email'] ) ) {
+				unset( $fields['payment_email'] );
+			}
+
 			// Custom slug with uniqueness validation.
 			if ( isset( $_POST['custom_slug'] ) ) {
 				$slug = $model->sanitize_slug( wp_unslash( $_POST['custom_slug'] ) );
@@ -467,7 +478,7 @@ class WSAM_Admin {
 		// phpcs:enable
 
 		$checkboxes = array(
-			'program_enabled', 'auto_approve_affiliates', 'auto_approve_referrals',
+			'program_enabled', 'auto_approve_affiliates',
 			'allow_product_links', 'allow_category_links', 'allow_custom_slugs',
 			'allow_affiliate_custom_slug',
 			'require_link_approval', 'include_child_categories', 'enable_discount_links',
@@ -489,6 +500,7 @@ class WSAM_Admin {
 			'discount_max_usage', 'discount_min_price', 'minimum_payout', 'data_retention_days',
 			'share_earn_commission_rate', 'share_earn_max_emails_per_day', 'share_earn_max_recipients',
 			'credit_expiry_days', 'credit_hold_days',
+			'points_per_currency', 'points_store_value',
 		);
 		foreach ( $ints as $key ) {
 			if ( isset( $raw[ $key ] ) ) {
@@ -510,8 +522,20 @@ class WSAM_Admin {
 		// Reward mode is a fixed choice — never trust an arbitrary value here,
 		// since anything unrecognised would silently mean "pay cash".
 		if ( isset( $raw['share_earn_reward'] ) ) {
-			$reward = ( 'cash' === sanitize_key( $raw['share_earn_reward'] ) ) ? 'cash' : 'store_credit';
+			$reward = sanitize_key( $raw['share_earn_reward'] );
+			$reward = in_array( $reward, array( 'cash', 'points', 'loyalty', 'yith' ), true ) ? $reward : 'store_credit';
 			$this->settings->set( 'share_earn_reward', $reward );
+			delete_transient( 'wsam_loyalty_transfer_check' ); // Move balances on the next page load.
+		}
+		if ( isset( $raw['points_store_type'] ) ) {
+			$ptype = sanitize_key( $raw['points_store_type'] );
+			$this->settings->set( 'points_store_type', in_array( $ptype, array( 'fixed', 'percentage', 'none' ), true ) ? $ptype : 'percentage' );
+		}
+		if ( isset( $raw['points_per_currency'] ) ) {
+			$this->settings->set( 'points_per_currency', max( 1, (int) $raw['points_per_currency'] ) );
+		}
+		if ( isset( $raw['points_store_value'] ) ) {
+			$this->settings->set( 'points_store_value', max( 0, (float) $raw['points_store_value'] ) );
 		}
 
 		// Share & Earn: URL, free-text templates and the channel list.
@@ -717,6 +741,10 @@ class WSAM_Admin {
 			$this->view( 'affiliate-edit', array( 'affiliate' => ( new WSAM_Affiliate() )->get( $id ) ) );
 			return;
 		}
+		if ( 'view' === $action && $id ) {
+			$this->view( 'affiliate-view', array( 'affiliate' => ( new WSAM_Affiliate() )->get( $id ) ) );
+			return;
+		}
 		$table = new WSAM_Affiliates_List_Table();
 		$table->prepare_items();
 		$this->view( 'affiliates', array( 'table' => $table ) );
@@ -902,10 +930,11 @@ class WSAM_Admin {
 		}
 
 		$affiliate = ( new WSAM_Affiliate() )->get( $affiliate_id );
-		$label     = $affiliate ? $affiliate->affiliate_code : ( '#' . $affiliate_id );
+
+		// Name, email and code (admin_label() escapes everything it returns).
+		echo WSAM_Affiliate::admin_label( $affiliate, $affiliate_id ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped in admin_label().
 
 		$referrals = ( new WSAM_Referral() )->get_by_order( $order->get_id() );
-		echo '<strong>' . esc_html( $label ) . '</strong>';
 		if ( $referrals ) {
 			$ref = $referrals[0];
 			echo '<br><small>' . wp_kses_post( wc_price( (float) $ref->commission_amount ) ) . ' (' . esc_html( $ref->status ) . ')</small>';

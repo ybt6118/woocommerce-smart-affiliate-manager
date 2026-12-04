@@ -43,7 +43,8 @@ class WSAM_Referrals_List_Table extends WP_List_Table {
 			'affiliate'  => __( 'Affiliate', 'woocommerce-smart-affiliate-manager' ),
 			'order'      => __( 'Order', 'woocommerce-smart-affiliate-manager' ),
 			'customer'   => __( 'Customer', 'woocommerce-smart-affiliate-manager' ),
-			'order_total' => __( 'Order Amount', 'woocommerce-smart-affiliate-manager' ),
+			'subtotal'   => __( 'Order Sub-total (excl. shipping)', 'woocommerce-smart-affiliate-manager' ),
+			'shipping'   => __( 'Shipping', 'woocommerce-smart-affiliate-manager' ),
 			'commission' => __( 'Commission', 'woocommerce-smart-affiliate-manager' ),
 			'status'     => __( 'Status', 'woocommerce-smart-affiliate-manager' ),
 			'created_at' => __( 'Date', 'woocommerce-smart-affiliate-manager' ),
@@ -122,7 +123,7 @@ class WSAM_Referrals_List_Table extends WP_List_Table {
 		if ( ! $item->order_id ) {
 			return '&mdash;';
 		}
-		$url = admin_url( 'post.php?post=' . (int) $item->order_id . '&action=edit' );
+		$url = WSAM_Reports::order_edit_url( $item->order_id );
 		return sprintf( '<a href="%s">#%d</a>', esc_url( $url ), (int) $item->order_id );
 	}
 
@@ -141,13 +142,25 @@ class WSAM_Referrals_List_Table extends WP_List_Table {
 	}
 
 	/**
-	 * Order amount column (since 1.8.7).
+	 * Order sub-total column: the order amount without shipping (since 1.14.0).
 	 *
 	 * @param object $item Row.
 	 * @return string
 	 */
-	protected function column_order_total( $item ) {
-		return wp_kses_post( wc_price( (float) $item->order_total ) );
+	protected function column_subtotal( $item ) {
+		$amounts = WSAM_Reports::order_amounts( $item->order_id, (float) $item->order_total );
+		return wp_kses_post( wc_price( $amounts['subtotal'] ) );
+	}
+
+	/**
+	 * Shipping column (since 1.14.0).
+	 *
+	 * @param object $item Row.
+	 * @return string
+	 */
+	protected function column_shipping( $item ) {
+		$amounts = WSAM_Reports::order_amounts( $item->order_id, (float) $item->order_total );
+		return wp_kses_post( wc_price( $amounts['shipping'] ) );
 	}
 
 	/**

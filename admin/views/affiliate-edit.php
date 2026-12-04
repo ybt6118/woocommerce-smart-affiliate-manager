@@ -149,8 +149,8 @@ $referral = new WSAM_Referral();
 			</tr>
 			<?php endif; ?>
 			<tr>
-				<th><label><?php esc_html_e( 'Payment Email', 'woocommerce-smart-affiliate-manager' ); ?></label></th>
-				<td><input type="email" name="payment_email" value="<?php echo esc_attr( $affiliate->payment_email ); ?>" class="regular-text" /></td>
+				<th><label><?php esc_html_e( 'Payment Email', 'woocommerce-smart-affiliate-manager' ); ?> *</label></th>
+				<td><input type="email" name="payment_email" required value="<?php echo esc_attr( $affiliate->payment_email ); ?>" class="regular-text" /></td>
 			</tr>
 			<tr>
 				<th><label><?php esc_html_e( 'Bank Name', 'woocommerce-smart-affiliate-manager' ); ?></label></th>

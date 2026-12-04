@@ -8,7 +8,7 @@ Tested up to: 6.6
 Requires PHP: 7.4
 WC requires at least: 7.0
 WC tested up to: 9.0
-Stable tag: 1.8.14
+Stable tag: 1.17.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Copyright: © 2026 Uniczen Creation Sdn. Bhd. 201501023514 (1148843-X). All rights reserved.
@@ -83,6 +83,61 @@ Not through the obvious routes. Sharing to their own email address is rejected, 
 Only a salted hash of the IP is stored (configurable), never the raw IP.
 
 == Changelog ==
+
+= 1.17.0 =
+* New: the Reports page has a **Total Sales** card: the order amount (without shipping) of all referred orders in the chosen dates, not counting cancelled or refunded ones.
+* New: the Commission CSV export has a **Remark** column. It says that commission excludes shipping (with the shipping amount) and, when an order has products that earn no commission (free gifts, products or categories excluded on the affiliate's tier, items outside the affiliate's product/category link), lists them so the admin can see why the commission is lower than the order total. The list is saved when the order is attributed; older referrals use the affiliate's current settings.
+
+= 1.16.0 =
+* New: the order list inside each affiliate on the Reports page now has a Commission column, showing the commission earned on each order.
+
+= 1.15.0 =
+* Change: a commission is now approved only when the order is marked **Completed**. Orders that are still Processing (or on hold) keep a pending commission, so they no longer count in the Reports earnings or become payable early. When the order is later set to Completed, the commission is approved automatically.
+* Change: the affiliate is emailed only when the order is Completed ("Commission earned"). The "You earned a new referral" email that went out at checkout has been removed, and no email is sent if an admin approves a commission on an order that is not Completed yet.
+* Change: the "Auto-approve referrals" setting is removed (it approved commissions at checkout, before the order was completed). Settings now explain the Completed-only rule.
+* One-time clean-up: commissions that were already approved while their order was still Processing go back to Pending and are approved again when the order is Completed. Paid commissions and commissions already in a payout batch are not touched.
+
+= 1.14.0 =
+* New: Reports, Referrals, the affiliate portal and the commission CSV now show the order amount without shipping ("Order Sub-total (excl. shipping)") and the Shipping cost in separate columns, so affiliates can see commission never includes shipping.
+* New: every order in the Reports page is a link that opens the order, so you can check it straight from the report. The Reports page also lists each order with its own sub-total and shipping, plus per-affiliate totals.
+* New: the Affiliate column on the WooCommerce Orders list now shows the affiliate's name and email (with the affiliate code and commission).
+* Fix: the order link on the Referrals page now also works on sites using WooCommerce high-performance order storage.
+
+= 1.13.0 =
+* New: "Reward sharers with" has a YITH Points and Rewards option. Share & Earn points (worked out from your product, category and store-wide rules) are added to the customer's YITH points balance once the hold period ends, so they combine with the points earned from purchases. Customers spend the one combined balance with YITH's redeem box at checkout.
+* With the YITH option, Share & Earn no longer shows points to customers (My Account Store Credit page and menu item, Share & Earn portal balance and history, balance widget, "credit earned" email). Admins still see everything under Store Credit.
+* Balances customers already had in Smart Affiliate Manager are moved to YITH too. Refunded or cancelled referrals take the points back from YITH.
+* Needs YITH WooCommerce Points and Rewards active. While it is inactive, rewards stay on this plugin's own balance and move over later.
+* The Smart Loyalty points option stays available for when Smart Loyalty is switched on.
+
+= 1.12.0 =
+* New: A tier can now give more than one free gift. On Affiliates > Tiers > Edit, use "Add another gift" to add as many gift products as you like, each with its own quantity. All of them are added free when the cart reaches the tier's minimum spend. Existing single gifts keep working unchanged.
+
+= 1.11.0 =
+* New: "Reward sharers with" has a Smart Loyalty points option. Share & Earn points (worked out from your product, category and store-wide rules) are added to the customer's Smart Loyalty balance, e.g. Z-Coins, once the hold period ends, and are spent through Smart Loyalty at checkout. Smart Loyalty's points value, name and expiry are used.
+* Balances customers already had in Smart Affiliate Manager are moved to Smart Loyalty too, so each customer has one points balance. The Store Credit screen shows what was moved.
+* Refunded or cancelled referrals take the points back from the Smart Loyalty balance.
+* Needs Smart Loyalty 1.0.1 or later. While Smart Loyalty is inactive, rewards stay on this plugin's own balance and move over later.
+
+= 1.10.0 =
+* New: Each affiliate tier can exclude products and product categories (Affiliates > Tiers > Edit). Excluded items earn no commission for affiliates in that tier and do not get the tier customer discount. Excluding a category also covers its sub-categories. Other tiers are not affected.
+
+= 1.9.2 =
+* New: The Affiliates CSV export now includes a "Tier" column (beside Status) and a "Phone" column (beside Affiliate Name).
+
+= 1.9.1 =
+* New: The Affiliates CSV export now includes an "Affiliate Name" column, placed beside the "Payment Email" column.
+
+= 1.9.0 =
+* New: Share & Earn can reward sharers in points. Admin sets the points value (e.g. 100 points = RM1) and a points rule store-wide, per product category, or per single product. Each rule is fixed points per item sold, a % of the item price as points, or no points. Priority: product > category > store-wide.
+* Points sit on the store-credit ledger, so hold, expiry, refunds and checkout redemption work as before; customers see balances as points.
+
+= 1.8.15 =
+**Affiliates**
+* New: "View details" button on the Affiliates list (also a "View" link and a clickable code) opens a read-only details page showing the affiliate's name, login email, mobile number, website, payment email, bank details, referral link, tier, commission, earnings, referral and link counts, and notes — with Approve / Reject / Suspend / Edit buttons on the same page.
+* New: Payment email is now a compulsory field on the affiliate sign-up form (pre-filled with the login email for logged-in users). It is also required on the affiliate portal's "Save Details" form and on the admin Edit Affiliate screen.
+* Fix: New affiliates were saved with Status "0" instead of "Pending" (and with a broken payment email), so they showed "0" on the Affiliates list and did not appear under the Pending filter. Existing affected records are repaired automatically on update: status "0" becomes Pending (please review and approve them) and a broken payment email is reset to the affiliate's login email.
+* Dev: New action `wsam_affiliate_view_after` on the affiliate details screen.
 
 = 1.8.14 =
 **Upline Commission moved to an add-on**

@@ -67,9 +67,11 @@ $hide_bank       = $credit_reward && $settings->is_enabled( 'credit_hide_bank_fi
 			<div class="wsam-stat"><span><?php echo esc_html( $stats['referrals'] ); ?></span><?php esc_html_e( 'Referrals', 'woocommerce-smart-affiliate-manager' ); ?></div>
 			<div class="wsam-stat"><span><?php echo esc_html( $stats['conversion_rate'] ); ?>%</span><?php esc_html_e( 'Conversion', 'woocommerce-smart-affiliate-manager' ); ?></div>
 			<?php if ( $credit_reward ) : ?>
+			<?php if ( ! WSAM_Points::hide_customer_points() ) : ?>
 				<div class="wsam-stat"><span><?php echo wp_kses_post( wc_price( $credit_module->balance( (int) $affiliate->user_id ) ) ); ?></span><?php echo esc_html( $credit_module->label() ); ?></div>
 				<div class="wsam-stat"><span><?php echo wp_kses_post( wc_price( $stats['pending_commission'] + $stats['approved_commission'] ) ); ?></span><?php esc_html_e( 'Awaiting completion', 'woocommerce-smart-affiliate-manager' ); ?></div>
 				<div class="wsam-stat"><span><?php echo wp_kses_post( wc_price( $stats['paid_commission'] ) ); ?></span><?php esc_html_e( 'Total earned', 'woocommerce-smart-affiliate-manager' ); ?></div>
+			<?php endif; ?>
 			<?php else : ?>
 				<div class="wsam-stat"><span><?php echo wp_kses_post( wc_price( $stats['pending_commission'] ) ); ?></span><?php esc_html_e( 'Pending', 'woocommerce-smart-affiliate-manager' ); ?></div>
 				<div class="wsam-stat"><span><?php echo wp_kses_post( wc_price( $stats['approved_commission'] ) ); ?></span><?php esc_html_e( 'Approved', 'woocommerce-smart-affiliate-manager' ); ?></div>
@@ -165,6 +167,8 @@ $hide_bank       = $credit_reward && $settings->is_enabled( 'credit_hide_bank_fi
 			<?php endif; ?>
 
 			<?php if ( ! $hide_bank ) : ?>
+			<p><label><?php esc_html_e( 'Payment email', 'woocommerce-smart-affiliate-manager' ); ?> *<br>
+				<input type="email" name="payment_email" required value="<?php echo esc_attr( $affiliate->payment_email ); ?>" /></label></p>
 			<p><label><?php esc_html_e( 'Bank name', 'woocommerce-smart-affiliate-manager' ); ?><br>
 				<input type="text" name="bank_name" value="<?php echo esc_attr( $affiliate->bank_name ); ?>" /></label></p>
 			<p><label><?php esc_html_e( 'Bank account name', 'woocommerce-smart-affiliate-manager' ); ?><br>

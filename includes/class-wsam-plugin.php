@@ -104,6 +104,10 @@ final class WSAM_Plugin {
 		$this->modules['credit'] = new WSAM_Credit();
 		$this->modules['credit']->init();
 
+		// Share & Earn points: product / category / store-wide point rules.
+		$this->modules['points'] = new WSAM_Points();
+		$this->modules['points']->init();
+
 		// Register REST API routes.
 		$this->modules['rest'] = new WSAM_REST_API();
 		add_action( 'rest_api_init', array( $this->modules['rest'], 'register_routes' ) );

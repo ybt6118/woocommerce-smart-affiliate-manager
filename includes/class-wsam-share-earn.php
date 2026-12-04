@@ -169,7 +169,7 @@ class WSAM_Share_Earn {
 	 *
 	 * @return string
 	 */
-	public function intro() {
+	public function intro( $product_id = 0 ) {
 		$value = trim( (string) $this->settings->get( 'share_earn_intro', '' ) );
 		if ( '' !== $value ) {
 			return $value;
@@ -182,6 +182,10 @@ class WSAM_Share_Earn {
 		$caveat = $credit->new_customers_only()
 			? ' ' . __( 'Rewards apply to purchases by people who are new to the store.', 'woocommerce-smart-affiliate-manager' )
 			: '';
+
+		if ( WSAM_Points::enabled() ) {
+			return ( new WSAM_Points() )->intro( $product_id ) . $caveat;
+		}
 
 		if ( $credit->rewards_enabled() ) {
 			$label = strtolower( $credit->label() );

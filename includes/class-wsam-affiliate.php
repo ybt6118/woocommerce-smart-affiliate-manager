@@ -99,7 +99,8 @@ class WSAM_Affiliate {
 				'created_at'          => $data['created_at'],
 				'updated_at'          => $data['updated_at'],
 			),
-			array( '%d', '%s', '%s', '%d', '%d', '%d', '%d', '%s', '%s', '%f', '%s', '%s', '%s', '%s', '%s', '%s', '%s' )
+			/* user_id, code, slug, group, max_links, own_slug, status, type, rate, payment_email, bank x3, notes, created, updated */
+			array( '%d', '%s', '%s', '%d', '%d', '%d', '%s', '%s', '%f', '%s', '%s', '%s', '%s', '%s', '%s', '%s' )
 		);
 
 		if ( ! $result ) {

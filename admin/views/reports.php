@@ -31,12 +31,20 @@ $referral = new WSAM_Referral();
 	<div class="wsam-cards">
 		<div class="wsam-card"><span class="wsam-card-label"><?php esc_html_e( 'Clicks', 'woocommerce-smart-affiliate-manager' ); ?></span><span class="wsam-card-value"><?php echo esc_html( $reports->count_clicks( 0, $date_from, $date_to ) ); ?></span></div>
 		<div class="wsam-card"><span class="wsam-card-label"><?php esc_html_e( 'Referrals', 'woocommerce-smart-affiliate-manager' ); ?></span><span class="wsam-card-value"><?php echo esc_html( count( $referral->query( array( 'date_from' => $date_from, 'date_to' => $date_to, 'per_page' => 100000 ) ) ) ); ?></span></div>
+		<div class="wsam-card"><span class="wsam-card-label"><?php esc_html_e( 'Total Sales', 'woocommerce-smart-affiliate-manager' ); ?></span><span class="wsam-card-value"><?php echo wp_kses_post( wc_price( $reports->total_sales( $date_from, $date_to ) ) ); ?></span><span class="description"><?php esc_html_e( 'Referred orders, excl. shipping and cancelled/refunded', 'woocommerce-smart-affiliate-manager' ); ?></span></div>
 		<div class="wsam-card"><span class="wsam-card-label"><?php esc_html_e( 'Conversion Rate', 'woocommerce-smart-affiliate-manager' ); ?></span><span class="wsam-card-value"><?php echo esc_html( $reports->conversion_rate() ); ?>%</span></div>
 	</div>
 
 	<h2><?php esc_html_e( 'Affiliate Performance', 'woocommerce-smart-affiliate-manager' ); ?></h2>
+	<p class="description"><?php esc_html_e( 'Commission is calculated on the product amount only. Shipping is shown separately and is never included in commission.', 'woocommerce-smart-affiliate-manager' ); ?></p>
 	<table class="widefat striped">
-		<thead><tr><th><?php esc_html_e( 'Affiliate', 'woocommerce-smart-affiliate-manager' ); ?></th><th><?php esc_html_e( 'Customers (Name / Phone)', 'woocommerce-smart-affiliate-manager' ); ?></th><th><?php esc_html_e( 'Approved + Paid Earnings', 'woocommerce-smart-affiliate-manager' ); ?></th></tr></thead>
+		<thead><tr>
+			<th><?php esc_html_e( 'Affiliate', 'woocommerce-smart-affiliate-manager' ); ?></th>
+			<th><?php esc_html_e( 'Customers / Orders', 'woocommerce-smart-affiliate-manager' ); ?></th>
+			<th><?php esc_html_e( 'Order Sub-total (excl. shipping)', 'woocommerce-smart-affiliate-manager' ); ?></th>
+			<th><?php esc_html_e( 'Shipping', 'woocommerce-smart-affiliate-manager' ); ?></th>
+			<th><?php esc_html_e( 'Approved + Paid Earnings', 'woocommerce-smart-affiliate-manager' ); ?></th>
+		</tr></thead>
 		<tbody>
 		<?php
 		$tops      = $reports->top_affiliates( 20 );
@@ -44,11 +52,21 @@ $referral = new WSAM_Referral();
 		?>
 		<?php if ( $tops ) : ?>
 			<?php foreach ( $tops as $a ) : ?>
+				<?php
+				$list           = isset( $customers[ (int) $a->id ] ) ? $customers[ (int) $a->id ] : array();
+				$sum_subtotal   = 0.0;
+				$sum_shipping   = 0.0;
+				foreach ( $list as $c ) {
+					foreach ( $c['order_rows'] as $o ) {
+						$sum_subtotal += $o['subtotal'];
+						$sum_shipping += $o['shipping'];
+					}
+				}
+				?>
 				<tr>
 					<td><?php echo WSAM_Affiliate::admin_label( $a ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped in admin_label(). ?></td>
 					<td class="wsam-customers-cell">
 						<?php
-						$list = isset( $customers[ (int) $a->id ] ) ? $customers[ (int) $a->id ] : array();
 						if ( ! $list ) :
 							echo '&mdash;';
 						else :
@@ -66,27 +84,46 @@ $referral = new WSAM_Referral();
 									?>
 								</summary>
 								<table class="wsam-customers-table">
-									<?php foreach ( $list as $c ) : ?>
+									<thead>
 										<tr>
-											<td><?php echo esc_html( $c['name'] ); ?></td>
-											<td><?php echo '' !== $c['phone'] ? esc_html( $c['phone'] ) : '&mdash;'; ?></td>
-											<td class="wsam-customers-orders">
-												<?php
-												/* translators: %s: number of orders */
-												echo esc_html( sprintf( _n( '%s order', '%s orders', $c['orders'], 'woocommerce-smart-affiliate-manager' ), number_format_i18n( $c['orders'] ) ) );
-												?>
-											</td>
+											<th><?php esc_html_e( 'Customer', 'woocommerce-smart-affiliate-manager' ); ?></th>
+											<th><?php esc_html_e( 'Phone', 'woocommerce-smart-affiliate-manager' ); ?></th>
+											<th><?php esc_html_e( 'Order', 'woocommerce-smart-affiliate-manager' ); ?></th>
+											<th><?php esc_html_e( 'Sub-total', 'woocommerce-smart-affiliate-manager' ); ?></th>
+											<th><?php esc_html_e( 'Shipping', 'woocommerce-smart-affiliate-manager' ); ?></th>
+											<th><?php esc_html_e( 'Commission', 'woocommerce-smart-affiliate-manager' ); ?></th>
 										</tr>
+									</thead>
+									<?php foreach ( $list as $c ) : ?>
+										<?php foreach ( $c['order_rows'] as $o ) : ?>
+											<?php $order_url = WSAM_Reports::order_edit_url( $o['order_id'] ); ?>
+											<tr>
+												<td><?php echo esc_html( $c['name'] ); ?></td>
+												<td><?php echo '' !== $c['phone'] ? esc_html( $c['phone'] ) : '&mdash;'; ?></td>
+												<td class="wsam-customers-orders">
+													<?php if ( '' !== $order_url ) : ?>
+														<a href="<?php echo esc_url( $order_url ); ?>" target="_blank" rel="noopener">#<?php echo (int) $o['order_id']; ?></a>
+													<?php else : ?>
+														&mdash;
+													<?php endif; ?>
+												</td>
+												<td><?php echo wp_kses_post( wc_price( $o['subtotal'] ) ); ?></td>
+												<td><?php echo wp_kses_post( wc_price( $o['shipping'] ) ); ?></td>
+												<td><?php echo wp_kses_post( wc_price( $o['commission'] ) ); ?></td>
+											</tr>
+										<?php endforeach; ?>
 									<?php endforeach; ?>
 								</table>
 							</details>
 						<?php endif; ?>
 					</td>
+					<td><?php echo wp_kses_post( wc_price( $sum_subtotal ) ); ?></td>
+					<td><?php echo wp_kses_post( wc_price( $sum_shipping ) ); ?></td>
 					<td><?php echo wp_kses_post( wc_price( (float) $a->total ) ); ?></td>
 				</tr>
 			<?php endforeach; ?>
 		<?php else : ?>
-			<tr><td colspan="3"><?php esc_html_e( 'No data.', 'woocommerce-smart-affiliate-manager' ); ?></td></tr>
+			<tr><td colspan="5"><?php esc_html_e( 'No data.', 'woocommerce-smart-affiliate-manager' ); ?></td></tr>
 		<?php endif; ?>
 		</tbody>
 	</table>

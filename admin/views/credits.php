@@ -19,7 +19,7 @@ $wsam_labels    = WSAM_Credit::entry_labels();
 $wsam_lots      = WSAM_Credit::lot_types();
 
 $wsam_added   = $wsam_totals['rewards'] + $wsam_totals['restored'] + $wsam_totals['manual_add'];
-$wsam_removed = $wsam_totals['redeemed'] + $wsam_totals['reversed'] + $wsam_totals['expired'] + $wsam_totals['deducted'];
+$wsam_removed = $wsam_totals['redeemed'] + $wsam_totals['reversed'] + $wsam_totals['expired'] + $wsam_totals['deducted'] + $wsam_totals['transferred'];
 
 // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only flash.
 $wsam_flash = isset( $_GET['wsam_credit'] ) ? sanitize_key( wp_unslash( $_GET['wsam_credit'] ) ) : '';
@@ -132,7 +132,7 @@ $wsam_notices = array(
 							&mdash;
 						<?php endif; ?>
 					</td>
-					<td><?php echo wp_kses_post( wc_price( (float) $wsam_ref->commission_amount ) ); ?></td>
+					<td><?php echo wp_kses_post( WSAM_Points::price( (float) $wsam_ref->commission_amount ) ); ?></td>
 					<td>
 						<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline;">
 							<input type="hidden" name="action" value="wsam_release_credit" />
@@ -153,47 +153,53 @@ $wsam_notices = array(
 		<tbody>
 			<tr>
 				<td><strong><?php esc_html_e( 'Share &amp; Earn rewards granted', 'woocommerce-smart-affiliate-manager' ); ?></strong></td>
-				<td><strong><?php echo wp_kses_post( wc_price( $wsam_totals['rewards'] ) ); ?></strong></td>
+				<td><strong><?php echo wp_kses_post( WSAM_Points::price( $wsam_totals['rewards'] ) ); ?></strong></td>
 			</tr>
 			<tr>
 				<td><?php esc_html_e( 'Added by the store (manual)', 'woocommerce-smart-affiliate-manager' ); ?></td>
-				<td><?php echo wp_kses_post( wc_price( $wsam_totals['manual_add'] ) ); ?></td>
+				<td><?php echo wp_kses_post( WSAM_Points::price( $wsam_totals['manual_add'] ) ); ?></td>
 			</tr>
 			<tr>
 				<td><?php esc_html_e( 'Returned after refunds / failed payments', 'woocommerce-smart-affiliate-manager' ); ?></td>
-				<td><?php echo wp_kses_post( wc_price( $wsam_totals['restored'] ) ); ?></td>
+				<td><?php echo wp_kses_post( WSAM_Points::price( $wsam_totals['restored'] ) ); ?></td>
 			</tr>
 			<tr style="background:#f6f7f7;">
 				<td><?php esc_html_e( 'Total added', 'woocommerce-smart-affiliate-manager' ); ?></td>
-				<td><?php echo wp_kses_post( wc_price( $wsam_added ) ); ?></td>
+				<td><?php echo wp_kses_post( WSAM_Points::price( $wsam_added ) ); ?></td>
 			</tr>
 			<tr>
 				<td><?php esc_html_e( 'Spent by customers', 'woocommerce-smart-affiliate-manager' ); ?></td>
-				<td>&minus; <?php echo wp_kses_post( wc_price( $wsam_totals['redeemed'] ) ); ?></td>
+				<td>&minus; <?php echo wp_kses_post( WSAM_Points::price( $wsam_totals['redeemed'] ) ); ?></td>
 			</tr>
 			<tr>
 				<td><?php esc_html_e( 'Reversed (refunded / cancelled referrals)', 'woocommerce-smart-affiliate-manager' ); ?></td>
-				<td>&minus; <?php echo wp_kses_post( wc_price( $wsam_totals['reversed'] ) ); ?></td>
+				<td>&minus; <?php echo wp_kses_post( WSAM_Points::price( $wsam_totals['reversed'] ) ); ?></td>
 			</tr>
 			<tr>
 				<td><?php esc_html_e( 'Expired unused', 'woocommerce-smart-affiliate-manager' ); ?></td>
-				<td>&minus; <?php echo wp_kses_post( wc_price( $wsam_totals['expired'] ) ); ?></td>
+				<td>&minus; <?php echo wp_kses_post( WSAM_Points::price( $wsam_totals['expired'] ) ); ?></td>
 			</tr>
 			<tr>
 				<td><?php esc_html_e( 'Deducted by the store (manual)', 'woocommerce-smart-affiliate-manager' ); ?></td>
-				<td>&minus; <?php echo wp_kses_post( wc_price( $wsam_totals['deducted'] ) ); ?></td>
+				<td>&minus; <?php echo wp_kses_post( WSAM_Points::price( $wsam_totals['deducted'] ) ); ?></td>
 			</tr>
+			<?php if ( $wsam_totals['transferred'] > 0 ) : ?>
+			<tr>
+				<td><?php esc_html_e( 'Moved to Smart Loyalty points', 'woocommerce-smart-affiliate-manager' ); ?></td>
+				<td>&minus; <?php echo wp_kses_post( WSAM_Points::price( $wsam_totals['transferred'] ) ); ?></td>
+			</tr>
+			<?php endif; ?>
 			<tr style="background:#f6f7f7;">
 				<td><strong><?php esc_html_e( 'Outstanding liability', 'woocommerce-smart-affiliate-manager' ); ?></strong></td>
-				<td><strong><?php echo wp_kses_post( wc_price( $wsam_totals['outstanding'] ) ); ?></strong></td>
+				<td><strong><?php echo wp_kses_post( WSAM_Points::price( $wsam_totals['outstanding'] ) ); ?></strong></td>
 			</tr>
 			<tr>
 				<td><?php esc_html_e( '— of which spendable now', 'woocommerce-smart-affiliate-manager' ); ?></td>
-				<td><?php echo wp_kses_post( wc_price( $wsam_totals['available'] ) ); ?></td>
+				<td><?php echo wp_kses_post( WSAM_Points::price( $wsam_totals['available'] ) ); ?></td>
 			</tr>
 			<tr>
 				<td><?php esc_html_e( '— of which still clearing', 'woocommerce-smart-affiliate-manager' ); ?></td>
-				<td><?php echo wp_kses_post( wc_price( $wsam_totals['held'] ) ); ?></td>
+				<td><?php echo wp_kses_post( WSAM_Points::price( $wsam_totals['held'] ) ); ?></td>
 			</tr>
 			<tr>
 				<td><?php esc_html_e( 'Customers with credit history', 'woocommerce-smart-affiliate-manager' ); ?></td>
@@ -212,8 +218,8 @@ $wsam_notices = array(
 			printf(
 				/* translators: 1: computed balance, 2: ledger balance. */
 				esc_html__( 'Ledger check: additions minus deductions is %1$s but the outstanding lots total %2$s. Please export the ledger and review.', 'woocommerce-smart-affiliate-manager' ),
-				wp_kses_post( wc_price( $wsam_check ) ),
-				wp_kses_post( wc_price( $wsam_book ) )
+				wp_kses_post( WSAM_Points::price( $wsam_check ) ),
+				wp_kses_post( WSAM_Points::price( $wsam_book ) )
 			);
 			?>
 		</p></div>
@@ -225,7 +231,7 @@ $wsam_notices = array(
 			printf(
 				/* translators: %s: amount. */
 				esc_html__( '%s of credit has passed its expiry date and will be written off at the next daily cleanup. It is already excluded from customer balances.', 'woocommerce-smart-affiliate-manager' ),
-				wp_kses_post( wc_price( $wsam_totals['lapsed'] ) )
+				wp_kses_post( WSAM_Points::price( $wsam_totals['lapsed'] ) )
 			);
 			?>
 		</p>
@@ -268,14 +274,14 @@ $wsam_notices = array(
 							<?php esc_html_e( 'Unknown', 'woocommerce-smart-affiliate-manager' ); ?>
 						<?php endif; ?>
 					</td>
-					<td><?php echo wp_kses_post( wc_price( (float) $wsam_row->rewards ) ); ?></td>
-					<td><?php echo wp_kses_post( wc_price( (float) $wsam_row->added ) ); ?></td>
-					<td><?php echo wp_kses_post( wc_price( (float) $wsam_row->redeemed ) ); ?></td>
-					<td><?php echo wp_kses_post( wc_price( (float) $wsam_row->reversed ) ); ?></td>
-					<td><?php echo wp_kses_post( wc_price( (float) $wsam_row->expired ) ); ?></td>
-					<td><?php echo wp_kses_post( wc_price( (float) $wsam_row->deducted ) ); ?></td>
-					<td><strong><?php echo wp_kses_post( wc_price( (float) $wsam_row->balance ) ); ?></strong></td>
-					<td><?php echo wp_kses_post( wc_price( (float) $wsam_row->held ) ); ?></td>
+					<td><?php echo wp_kses_post( WSAM_Points::price( (float) $wsam_row->rewards ) ); ?></td>
+					<td><?php echo wp_kses_post( WSAM_Points::price( (float) $wsam_row->added ) ); ?></td>
+					<td><?php echo wp_kses_post( WSAM_Points::price( (float) $wsam_row->redeemed ) ); ?></td>
+					<td><?php echo wp_kses_post( WSAM_Points::price( (float) $wsam_row->reversed ) ); ?></td>
+					<td><?php echo wp_kses_post( WSAM_Points::price( (float) $wsam_row->expired ) ); ?></td>
+					<td><?php echo wp_kses_post( WSAM_Points::price( (float) $wsam_row->deducted ) ); ?></td>
+					<td><strong><?php echo wp_kses_post( WSAM_Points::price( (float) $wsam_row->balance ) ); ?></strong></td>
+					<td><?php echo wp_kses_post( WSAM_Points::price( (float) $wsam_row->held ) ); ?></td>
 					<td><?php echo esc_html( mysql2date( get_option( 'date_format' ), $wsam_row->last_activity ) ); ?></td>
 				</tr>
 			<?php endforeach; ?>
@@ -311,8 +317,8 @@ $wsam_notices = array(
 					<td><?php echo esc_html( mysql2date( get_option( 'date_format' ) . ' H:i', $wsam_entry->created_at ) ); ?></td>
 					<td><?php echo $wsam_user ? esc_html( $wsam_user->display_name ) : esc_html__( 'Unknown', 'woocommerce-smart-affiliate-manager' ); ?></td>
 					<td><?php echo esc_html( isset( $wsam_labels[ $wsam_entry->entry_type ] ) ? $wsam_labels[ $wsam_entry->entry_type ] : $wsam_entry->entry_type ); ?></td>
-					<td><?php echo wp_kses_post( ( $wsam_is_lot ? '+ ' : '&minus; ' ) . wc_price( (float) $wsam_entry->amount ) ); ?></td>
-					<td><?php echo $wsam_is_lot ? wp_kses_post( wc_price( (float) $wsam_entry->remaining ) ) : '&mdash;'; ?></td>
+					<td><?php echo wp_kses_post( ( $wsam_is_lot ? '+ ' : '&minus; ' ) . WSAM_Points::price( (float) $wsam_entry->amount ) ); ?></td>
+					<td><?php echo $wsam_is_lot ? wp_kses_post( WSAM_Points::price( (float) $wsam_entry->remaining ) ) : '&mdash;'; ?></td>
 					<td><?php echo $wsam_entry->available_at ? esc_html( mysql2date( get_option( 'date_format' ), $wsam_entry->available_at ) ) : '&mdash;'; ?></td>
 					<td><?php echo $wsam_entry->expires_at ? esc_html( mysql2date( get_option( 'date_format' ), $wsam_entry->expires_at ) ) : '&mdash;'; ?></td>
 					<td>

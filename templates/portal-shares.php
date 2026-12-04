@@ -26,7 +26,7 @@ $wsam_share_rows   = $wsam_share_module->query_shares(
 $wsam_share_total  = $wsam_share_module->count_shares( array( 'affiliate_id' => (int) $affiliate->id ) );
 
 $wsam_credit        = new WSAM_Credit();
-$wsam_credit_reward = $wsam_credit->is_credit_affiliate( $affiliate );
+$wsam_credit_reward = $wsam_credit->is_credit_affiliate( $affiliate ) && ! WSAM_Points::hide_customer_points();
 $wsam_credit_bal    = $wsam_credit_reward ? $wsam_credit->balance( (int) $affiliate->user_id ) : 0.0;
 $wsam_credit_hold   = $wsam_credit_reward ? $wsam_credit->pending_balance( (int) $affiliate->user_id ) : 0.0;
 $wsam_credit_expiry = $wsam_credit_reward ? $wsam_credit->next_expiry( (int) $affiliate->user_id ) : '';
@@ -39,14 +39,14 @@ $wsam_credit_labels = WSAM_Credit::entry_labels();
 
 	<div class="wsam-credit-panel">
 		<span class="wsam-credit-panel-label"><?php echo esc_html( $wsam_credit->label() ); ?></span>
-		<span class="wsam-credit-panel-amount"><?php echo wp_kses_post( wc_price( $wsam_credit_bal ) ); ?></span>
+		<span class="wsam-credit-panel-amount"><?php echo wp_kses_post( WSAM_Points::price( $wsam_credit_bal ) ); ?></span>
 		<?php if ( $wsam_credit_hold > 0 ) : ?>
 			<small>
 				<?php
 				printf(
 					/* translators: %s: amount still clearing. */
 					esc_html__( '%s is still clearing and will become spendable shortly.', 'woocommerce-smart-affiliate-manager' ),
-					wp_kses_post( wc_price( $wsam_credit_hold ) )
+					wp_kses_post( WSAM_Points::price( $wsam_credit_hold ) )
 				);
 				?>
 			</small>
@@ -166,8 +166,8 @@ $wsam_credit_labels = WSAM_Credit::entry_labels();
 						</span>
 					</td>
 					<?php $wsam_is_lot = in_array( $wsam_entry->entry_type, WSAM_Credit::lot_types(), true ); ?>
-					<td><?php echo wp_kses_post( ( $wsam_is_lot ? '+ ' : '&minus; ' ) . wc_price( (float) $wsam_entry->amount ) ); ?></td>
-					<td><?php echo $wsam_is_lot ? wp_kses_post( wc_price( (float) $wsam_entry->remaining ) ) : '&mdash;'; ?></td>
+					<td><?php echo wp_kses_post( ( $wsam_is_lot ? '+ ' : '&minus; ' ) . WSAM_Points::price( (float) $wsam_entry->amount ) ); ?></td>
+					<td><?php echo $wsam_is_lot ? wp_kses_post( WSAM_Points::price( (float) $wsam_entry->remaining ) ) : '&mdash;'; ?></td>
 					<td>
 						<?php
 						if ( $wsam_is_lot && $wsam_entry->available_at && $wsam_entry->available_at > current_time( 'mysql' ) ) {

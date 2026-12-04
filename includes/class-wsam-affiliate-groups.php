@@ -66,6 +66,61 @@ class WSAM_Affiliate_Groups {
 	}
 
 	/**
+	 * Clean up a raw list of gifts. Rows without a product are dropped, quantity
+	 * is at least 1 and the same product listed twice is merged.
+	 *
+	 * @param mixed $raw Array of array( product_id, qty ).
+	 * @return array List of array( 'product_id' => int, 'qty' => int ).
+	 */
+	public static function sanitize_gifts( $raw ) {
+		$out = array();
+		if ( ! is_array( $raw ) ) {
+			return $out;
+		}
+		foreach ( $raw as $row ) {
+			if ( ! is_array( $row ) ) {
+				continue;
+			}
+			$pid = isset( $row['product_id'] ) ? absint( $row['product_id'] ) : 0;
+			if ( ! $pid ) {
+				continue;
+			}
+			$qty = isset( $row['qty'] ) ? max( 1, (int) $row['qty'] ) : 1;
+			if ( isset( $out[ $pid ] ) ) {
+				$out[ $pid ]['qty'] += $qty;
+			} else {
+				$out[ $pid ] = array(
+					'product_id' => $pid,
+					'qty'        => $qty,
+				);
+			}
+		}
+		return array_values( $out );
+	}
+
+	/**
+	 * The free gifts of a tier (several since 1.12.0; older tiers have one).
+	 *
+	 * @param object|null $group Group row.
+	 * @return array List of array( 'product_id' => int, 'qty' => int ).
+	 */
+	public static function get_gifts( $group ) {
+		if ( ! $group ) {
+			return array();
+		}
+		if ( ! empty( $group->gifts ) ) {
+			$decoded = json_decode( (string) $group->gifts, true );
+			if ( is_array( $decoded ) ) {
+				return self::sanitize_gifts( $decoded );
+			}
+		}
+		if ( ! empty( $group->gift_product_id ) ) {
+			return self::sanitize_gifts( array( array( 'product_id' => $group->gift_product_id, 'qty' => isset( $group->gift_qty ) ? $group->gift_qty : 1 ) ) );
+		}
+		return array();
+	}
+
+	/**
 	 * @return array
 	 */
 	public function all() {
@@ -85,6 +140,18 @@ class WSAM_Affiliate_Groups {
 		$table = WSAM_Database::groups();
 		$now   = current_time( 'mysql' );
 
+		// Several gifts: stored as JSON in `gifts`; the first one is mirrored into
+		// the legacy gift_product_id / gift_qty columns for backward compatibility.
+		if ( array_key_exists( 'gifts', $data ) ) {
+			$gifts                   = self::sanitize_gifts( $data['gifts'] );
+			$data['gifts']           = $gifts ? wp_json_encode( $gifts ) : '';
+			$data['gift_product_id'] = $gifts ? $gifts[0]['product_id'] : 0;
+			$data['gift_qty']        = $gifts ? $gifts[0]['qty'] : 1;
+		} elseif ( array_key_exists( 'gift_product_id', $data ) ) {
+			$gifts         = self::sanitize_gifts( array( array( 'product_id' => $data['gift_product_id'], 'qty' => isset( $data['gift_qty'] ) ? $data['gift_qty'] : 1 ) ) );
+			$data['gifts'] = $gifts ? wp_json_encode( $gifts ) : '';
+		}
+
 		$fields = array(
 			'name'            => isset( $data['name'] ) ? sanitize_text_field( $data['name'] ) : '',
 			'commission_type' => ( isset( $data['commission_type'] ) && 'fixed' === $data['commission_type'] ) ? 'fixed' : 'percentage',
@@ -95,12 +162,15 @@ class WSAM_Affiliate_Groups {
 			'gift_product_id' => isset( $data['gift_product_id'] ) ? absint( $data['gift_product_id'] ) : 0,
 			'gift_qty'        => isset( $data['gift_qty'] ) ? max( 1, (int) $data['gift_qty'] ) : 1,
 			'gift_min_spend'  => isset( $data['gift_min_spend'] ) ? max( 0.0, (float) $data['gift_min_spend'] ) : 0,
+			'gifts'           => isset( $data['gifts'] ) ? (string) $data['gifts'] : '',
+			'excluded_products'   => self::ids_to_string( isset( $data['excluded_products'] ) ? $data['excluded_products'] : array() ),
+			'excluded_categories' => self::ids_to_string( isset( $data['excluded_categories'] ) ? $data['excluded_categories'] : array() ),
 			'updated_at'      => $now,
 		);
 		if ( 'percentage' === $fields['customer_discount_type'] && $fields['customer_discount_value'] > 100 ) {
 			$fields['customer_discount_value'] = 100;
 		}
-		$formats = array( '%s', '%s', '%f', '%d', '%s', '%f', '%d', '%d', '%f', '%s' );
+		$formats = array( '%s', '%s', '%f', '%d', '%s', '%f', '%d', '%d', '%f', '%s', '%s', '%s', '%s' );
 
 		if ( ! empty( $data['id'] ) ) {
 			// Partial update: only touch the columns the caller supplied, so e.g.
@@ -136,6 +206,92 @@ class WSAM_Affiliate_Groups {
 		$wpdb->delete( WSAM_Database::groups(), array( 'id' => $id ), array( '%d' ) );
 		// Detach affiliates from the deleted group.
 		$wpdb->update( WSAM_Database::affiliates(), array( 'group_id' => 0 ), array( 'group_id' => $id ), array( '%d' ), array( '%d' ) );
+	}
+
+	/* --------------------------------------------------------------------- *
+	 *  Per-tier exclusions (since 1.10.0)
+	 * --------------------------------------------------------------------- */
+
+	/**
+	 * Normalise a list of ids (array or comma-separated string) to "1,2,3".
+	 *
+	 * @param mixed $ids Ids.
+	 * @return string
+	 */
+	public static function ids_to_string( $ids ) {
+		return implode( ',', self::parse_ids( $ids ) );
+	}
+
+	/**
+	 * Parse stored ids (array or comma-separated string) to unique positive ints.
+	 *
+	 * @param mixed $ids Ids.
+	 * @return int[]
+	 */
+	public static function parse_ids( $ids ) {
+		if ( ! is_array( $ids ) ) {
+			$ids = explode( ',', (string) $ids );
+		}
+		return array_values( array_unique( array_filter( array_map( 'absint', $ids ) ) ) );
+	}
+
+	/**
+	 * Whether a product is excluded by a tier's product / category exclusions.
+	 *
+	 * Matches the product, its variation parent, any of the product's
+	 * categories, and the parents of those categories (so excluding a
+	 * category also excludes its sub-categories).
+	 *
+	 * @param object|null $group      Group row.
+	 * @param int         $product_id Product or variation id.
+	 * @return bool
+	 */
+	public function is_excluded_for_group( $group, $product_id ) {
+		$excluded = false;
+		$product_id = absint( $product_id );
+		if ( $group && $product_id ) {
+			$ex_products = self::parse_ids( isset( $group->excluded_products ) ? $group->excluded_products : '' );
+			$ex_cats     = self::parse_ids( isset( $group->excluded_categories ) ? $group->excluded_categories : '' );
+			if ( $ex_products || $ex_cats ) {
+				$product   = wc_get_product( $product_id );
+				$parent_id = $product ? (int) $product->get_parent_id() : 0;
+				if ( in_array( $product_id, $ex_products, true ) || ( $parent_id && in_array( $parent_id, $ex_products, true ) ) ) {
+					$excluded = true;
+				} elseif ( $ex_cats ) {
+					$cats = array_map( 'intval', wc_get_product_cat_ids( $parent_id ? $parent_id : $product_id ) );
+					$all  = $cats;
+					foreach ( $cats as $cat_id ) {
+						$all = array_merge( $all, array_map( 'intval', get_ancestors( $cat_id, 'product_cat', 'taxonomy' ) ) );
+					}
+					$excluded = (bool) array_intersect( $ex_cats, $all );
+				}
+			}
+		}
+
+		/**
+		 * Filter whether a product is excluded for a tier.
+		 *
+		 * @since 1.10.0
+		 *
+		 * @param bool        $excluded   Excluded.
+		 * @param object|null $group      Group row.
+		 * @param int         $product_id Product or variation id.
+		 */
+		return (bool) apply_filters( 'wsam_tier_product_excluded', $excluded, $group, $product_id );
+	}
+
+	/**
+	 * Whether a product is excluded for an affiliate's tier.
+	 *
+	 * @param object|null $affiliate  Affiliate row.
+	 * @param int         $product_id Product or variation id.
+	 * @return bool
+	 */
+	public function is_excluded_for_affiliate( $affiliate, $product_id ) {
+		if ( ! $affiliate || empty( $affiliate->group_id ) ) {
+			return false;
+		}
+		return $this->is_excluded_for_group( $this->get( (int) $affiliate->group_id ), $product_id );
 	}
 
 	/* --------------------------------------------------------------------- *
@@ -268,7 +424,7 @@ class WSAM_Affiliate_Groups {
 				continue;
 			}
 			$product = $cart_item['data'];
-			if ( ! $this->tier_eligible( $cart_item ) ) {
+			if ( ! $this->tier_eligible( $cart_item, $group ) ) {
 				continue;
 			}
 			if ( ! empty( $cart_item['bundled_by'] ) ) {
@@ -294,10 +450,13 @@ class WSAM_Affiliate_Groups {
 	 * category IDs. Items inside a product bundle stay eligible; their discount
 	 * is applied on top of the bundle price via apply_to_bundled_item().
 	 *
-	 * @param array $cart_item Cart item.
+	 * Also skips products / categories excluded on the tier itself.
+	 *
+	 * @param array       $cart_item Cart item.
+	 * @param object|null $group     Tier group being applied.
 	 * @return bool
 	 */
-	private function tier_eligible( $cart_item ) {
+	private function tier_eligible( $cart_item, $group = null ) {
 		if ( empty( $cart_item['data'] ) || ! ( $cart_item['data'] instanceof WC_Product ) ) {
 			return false;
 		}
@@ -318,6 +477,9 @@ class WSAM_Affiliate_Groups {
 					$eligible = false;
 				}
 			}
+		}
+		if ( $eligible && $group && $this->is_excluded_for_group( $group, $product_id ) ) {
+			$eligible = false;
 		}
 
 		/** Filter whether a cart item gets the tier customer discount. */
@@ -404,7 +566,7 @@ class WSAM_Affiliate_Groups {
 		if ( ! $group ) {
 			return false;
 		}
-		if ( ! $this->tier_eligible( $cart_item ) ) {
+		if ( ! $this->tier_eligible( $cart_item, $group ) ) {
 			return false;
 		}
 		if ( ! empty( $cart_item['bundled_by'] ) ) {
@@ -488,6 +650,49 @@ class WSAM_Affiliate_Groups {
 	}
 
 	/**
+	 * Category name with its parents, e.g. "Frozen Food > Dumplings".
+	 *
+	 * @param WP_Term $term Category term.
+	 * @return string
+	 */
+	private function category_label( $term ) {
+		$names = array( $term->name );
+		foreach ( get_ancestors( $term->term_id, 'product_cat', 'taxonomy' ) as $ancestor_id ) {
+			$ancestor = get_term( $ancestor_id, 'product_cat' );
+			if ( $ancestor && ! is_wp_error( $ancestor ) ) {
+				array_unshift( $names, $ancestor->name );
+			}
+		}
+		return implode( ' > ', $names );
+	}
+
+	/**
+	 * Short description of a tier's exclusions for the tiers table.
+	 *
+	 * @param object $g Group row.
+	 * @return string Plain text.
+	 */
+	private function exclusion_summary( $g ) {
+		$parts = array();
+		$pids  = self::parse_ids( isset( $g->excluded_products ) ? $g->excluded_products : '' );
+		$cids  = self::parse_ids( isset( $g->excluded_categories ) ? $g->excluded_categories : '' );
+		if ( $cids ) {
+			$names = array();
+			foreach ( $cids as $cid ) {
+				$term    = get_term( $cid, 'product_cat' );
+				$names[] = ( $term && ! is_wp_error( $term ) ) ? $term->name : sprintf( '#%d', $cid );
+			}
+			/* translators: %s: category names */
+			$parts[] = sprintf( __( 'Categories: %s', 'woocommerce-smart-affiliate-manager' ), implode( ', ', $names ) );
+		}
+		if ( $pids ) {
+			/* translators: %d: number of products */
+			$parts[] = sprintf( _n( '%d product', '%d products', count( $pids ), 'woocommerce-smart-affiliate-manager' ), count( $pids ) );
+		}
+		return implode( '; ', $parts );
+	}
+
+	/**
 	 * Short description of a tier's free gift for the tiers table.
 	 *
 	 * @param object $g        Group row.
@@ -495,17 +700,26 @@ class WSAM_Affiliate_Groups {
 	 * @return string Plain text.
 	 */
 	private function gift_summary( $g, $currency ) {
-		if ( empty( $g->gift_product_id ) ) {
+		$gifts = self::get_gifts( $g );
+		if ( ! $gifts ) {
 			return '';
 		}
-		$product = wc_get_product( (int) $g->gift_product_id );
-		$name    = $product ? wp_strip_all_tags( $product->get_formatted_name() ) : sprintf( '#%d', (int) $g->gift_product_id );
-		$text    = sprintf( '%s × %d', $name, max( 1, (int) $g->gift_qty ) );
+		$parts = array();
+		$oos   = false;
+		foreach ( $gifts as $gift ) {
+			$product = wc_get_product( (int) $gift['product_id'] );
+			$name    = $product ? wp_strip_all_tags( $product->get_formatted_name() ) : sprintf( '#%d', (int) $gift['product_id'] );
+			$parts[] = sprintf( '%s × %d', $name, (int) $gift['qty'] );
+			if ( $product && ! $product->is_in_stock() ) {
+				$oos = true;
+			}
+		}
+		$text = implode( '; ', $parts );
 		if ( (float) $g->gift_min_spend > 0 ) {
 			/* translators: %s: minimum spend amount. */
 			$text .= ' — ' . sprintf( __( 'min. spend %s', 'woocommerce-smart-affiliate-manager' ), $currency . number_format_i18n( (float) $g->gift_min_spend, 2 ) );
 		}
-		if ( $product && ! $product->is_in_stock() ) {
+		if ( $oos ) {
 			$text .= ' — ' . __( 'OUT OF STOCK', 'woocommerce-smart-affiliate-manager' );
 		}
 		return $text;
@@ -529,9 +743,10 @@ class WSAM_Affiliate_Groups {
 				'max_links'       => isset( $_POST['max_links'] ) && '' !== $_POST['max_links'] ? (int) $_POST['max_links'] : -1,
 				'customer_discount_type'  => isset( $_POST['customer_discount_type'] ) ? sanitize_key( wp_unslash( $_POST['customer_discount_type'] ) ) : 'percentage',
 				'customer_discount_value' => isset( $_POST['customer_discount_value'] ) ? (float) $_POST['customer_discount_value'] : 0,
-				'gift_product_id'         => isset( $_POST['gift_product_id'] ) ? absint( $_POST['gift_product_id'] ) : 0,
-				'gift_qty'                => isset( $_POST['gift_qty'] ) ? (int) $_POST['gift_qty'] : 1,
+				'gifts'                   => isset( $_POST['gifts'] ) ? (array) wp_unslash( $_POST['gifts'] ) : array(), // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- cleaned in sanitize_gifts().
 				'gift_min_spend'          => isset( $_POST['gift_min_spend'] ) ? (float) $_POST['gift_min_spend'] : 0,
+				'excluded_products'       => isset( $_POST['excluded_products'] ) ? array_map( 'absint', (array) wp_unslash( $_POST['excluded_products'] ) ) : array(),
+				'excluded_categories'     => isset( $_POST['excluded_categories'] ) ? array_map( 'absint', (array) wp_unslash( $_POST['excluded_categories'] ) ) : array(),
 			)
 		);
 
@@ -600,6 +815,9 @@ class WSAM_Affiliate_Groups {
 			'gift_product_id'         => 0,
 			'gift_qty'                => 1,
 			'gift_min_spend'          => 0,
+			'gifts'                   => '',
+			'excluded_products'       => '',
+			'excluded_categories'     => '',
 		);
 		?>
 		<div class="wrap">
@@ -619,11 +837,12 @@ class WSAM_Affiliate_Groups {
 					<th><?php esc_html_e( 'Max links', 'woocommerce-smart-affiliate-manager' ); ?></th>
 					<th><?php esc_html_e( 'Customer discount', 'woocommerce-smart-affiliate-manager' ); ?></th>
 					<th><?php esc_html_e( 'Free gift', 'woocommerce-smart-affiliate-manager' ); ?></th>
+					<th><?php esc_html_e( 'Excluded', 'woocommerce-smart-affiliate-manager' ); ?></th>
 					<th></th>
 				</tr></thead>
 				<tbody>
 					<?php if ( empty( $groups ) ) : ?>
-						<tr><td colspan="6"><?php esc_html_e( 'No tiers yet.', 'woocommerce-smart-affiliate-manager' ); ?></td></tr>
+						<tr><td colspan="7"><?php esc_html_e( 'No tiers yet.', 'woocommerce-smart-affiliate-manager' ); ?></td></tr>
 					<?php else : ?>
 						<?php foreach ( $groups as $g ) : ?>
 							<tr>
@@ -646,6 +865,12 @@ class WSAM_Affiliate_Groups {
 									<?php
 									$wsam_gift = $this->gift_summary( $g, $currency );
 									echo '' !== $wsam_gift ? esc_html( $wsam_gift ) : '&mdash;';
+									?>
+								</td>
+								<td>
+									<?php
+									$wsam_ex = $this->exclusion_summary( $g );
+									echo '' !== $wsam_ex ? esc_html( $wsam_ex ) : '&mdash;';
 									?>
 								</td>
 								<td>
@@ -702,29 +927,83 @@ class WSAM_Affiliate_Groups {
 						</td>
 					</tr>
 					<?php
-					$wsam_gift_id      = isset( $form->gift_product_id ) ? (int) $form->gift_product_id : 0;
-					$wsam_gift_product = $wsam_gift_id ? wc_get_product( $wsam_gift_id ) : null;
-					?>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Free gift product', 'woocommerce-smart-affiliate-manager' ); ?></th>
-						<td>
-							<select class="wc-product-search" name="gift_product_id" style="width:350px" data-placeholder="<?php esc_attr_e( 'Search for a product…', 'woocommerce-smart-affiliate-manager' ); ?>" data-action="woocommerce_json_search_products_and_variations" data-allow_clear="true">
-								<?php if ( $wsam_gift_product ) : ?>
-									<option value="<?php echo esc_attr( $wsam_gift_id ); ?>" selected="selected"><?php echo esc_html( wp_strip_all_tags( $wsam_gift_product->get_formatted_name() ) ); ?></option>
+					$wsam_gifts = self::get_gifts( $form );
+					if ( ! $wsam_gifts ) {
+						$wsam_gifts = array( array( 'product_id' => 0, 'qty' => 1 ) );
+					}
+					$wsam_gift_row = function ( $i, $pid, $qty ) {
+						$product = $pid ? wc_get_product( (int) $pid ) : null;
+						ob_start();
+						?>
+						<div class="wsam-gift-row" style="margin-bottom:8px">
+							<select class="wc-product-search" name="gifts[<?php echo esc_attr( $i ); ?>][product_id]" style="width:350px" data-placeholder="<?php esc_attr_e( 'Search for a product…', 'woocommerce-smart-affiliate-manager' ); ?>" data-action="woocommerce_json_search_products_and_variations" data-allow_clear="true">
+								<?php if ( $product ) : ?>
+									<option value="<?php echo esc_attr( (int) $pid ); ?>" selected="selected"><?php echo esc_html( wp_strip_all_tags( $product->get_formatted_name() ) ); ?></option>
 								<?php endif; ?>
 							</select>
-							<p class="description"><?php esc_html_e( 'Added to the cart free of charge for customers referred by an affiliate in this tier. The customer cannot remove it. Stock is reduced when the order is placed (and restored if the order is cancelled or refunded). If there is not enough stock, the gift is skipped and the customer is told. Gift items never earn commission. Leave empty for no gift. For a variable product, choose a specific variation.', 'woocommerce-smart-affiliate-manager' ); ?></p>
-						</td>
-					</tr>
+							&times; <input type="number" step="1" min="1" name="gifts[<?php echo esc_attr( $i ); ?>][qty]" value="<?php echo esc_attr( max( 1, (int) $qty ) ); ?>" style="width:70px" title="<?php esc_attr_e( 'Quantity', 'woocommerce-smart-affiliate-manager' ); ?>">
+							<button type="button" class="button wsam-gift-remove"><?php esc_html_e( 'Remove', 'woocommerce-smart-affiliate-manager' ); ?></button>
+						</div>
+						<?php
+						return ob_get_clean();
+					};
+					?>
 					<tr>
-						<th scope="row"><?php esc_html_e( 'Gift quantity', 'woocommerce-smart-affiliate-manager' ); ?></th>
-						<td><input type="number" step="1" min="1" name="gift_qty" value="<?php echo esc_attr( max( 1, (int) ( isset( $form->gift_qty ) ? $form->gift_qty : 1 ) ) ); ?>" style="width:100px"></td>
+						<th scope="row"><?php esc_html_e( 'Free gifts', 'woocommerce-smart-affiliate-manager' ); ?></th>
+						<td>
+							<div id="wsam-gift-rows" data-next="<?php echo esc_attr( count( $wsam_gifts ) ); ?>">
+								<?php
+								foreach ( array_values( $wsam_gifts ) as $wsam_i => $wsam_g ) {
+									echo $wsam_gift_row( $wsam_i, $wsam_g['product_id'], $wsam_g['qty'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built with escaped values above.
+								}
+								?>
+							</div>
+							<script type="text/template" id="wsam-gift-row-template"><?php echo $wsam_gift_row( '__i__', 0, 1 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></script>
+							<p><button type="button" class="button" id="wsam-gift-add"><?php esc_html_e( '+ Add another gift', 'woocommerce-smart-affiliate-manager' ); ?></button></p>
+							<p class="description"><?php esc_html_e( 'Each gift is added to the cart free of charge for customers referred by an affiliate in this tier, with the quantity shown beside it. The customer cannot remove them. Stock is reduced when the order is placed (and restored if the order is cancelled or refunded). If a gift is out of stock, that gift is skipped and the customer is told. Gift items never earn commission. Leave empty for no gift. For a variable product, choose a specific variation.', 'woocommerce-smart-affiliate-manager' ); ?></p>
+						</td>
 					</tr>
 					<tr>
 						<th scope="row"><?php esc_html_e( 'Gift minimum spend', 'woocommerce-smart-affiliate-manager' ); ?></th>
 						<td>
 							<?php echo esc_html( $currency ); ?> <input type="number" step="0.01" min="0" name="gift_min_spend" value="<?php echo esc_attr( (float) ( isset( $form->gift_min_spend ) ? $form->gift_min_spend : 0 ) ); ?>" style="width:120px">
 							<p class="description"><?php esc_html_e( 'Cart subtotal (not counting the gift, before coupons) the customer must reach to get the gift. 0 = any order.', 'woocommerce-smart-affiliate-manager' ); ?></p>
+						</td>
+					</tr>
+					<?php
+					$wsam_ex_products = self::parse_ids( isset( $form->excluded_products ) ? $form->excluded_products : '' );
+					$wsam_ex_cats     = self::parse_ids( isset( $form->excluded_categories ) ? $form->excluded_categories : '' );
+					$wsam_all_cats    = get_terms(
+						array(
+							'taxonomy'   => 'product_cat',
+							'hide_empty' => false,
+							'orderby'    => 'name',
+						)
+					);
+					?>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Excluded products', 'woocommerce-smart-affiliate-manager' ); ?></th>
+						<td>
+							<select class="wc-product-search" multiple="multiple" name="excluded_products[]" style="width:350px" data-placeholder="<?php esc_attr_e( 'Search for products…', 'woocommerce-smart-affiliate-manager' ); ?>" data-action="woocommerce_json_search_products_and_variations">
+								<?php foreach ( $wsam_ex_products as $wsam_pid ) : ?>
+									<?php $wsam_p = wc_get_product( $wsam_pid ); ?>
+									<option value="<?php echo esc_attr( $wsam_pid ); ?>" selected="selected"><?php echo esc_html( $wsam_p ? wp_strip_all_tags( $wsam_p->get_formatted_name() ) : sprintf( '#%d', $wsam_pid ) ); ?></option>
+								<?php endforeach; ?>
+							</select>
+							<p class="description"><?php esc_html_e( 'Affiliates in this tier earn no commission on these products, and referred customers do not get the tier discount on them. Choosing a variable product excludes all its variations.', 'woocommerce-smart-affiliate-manager' ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Excluded product categories', 'woocommerce-smart-affiliate-manager' ); ?></th>
+						<td>
+							<select class="wc-enhanced-select" multiple="multiple" name="excluded_categories[]" style="width:350px" data-placeholder="<?php esc_attr_e( 'Choose categories…', 'woocommerce-smart-affiliate-manager' ); ?>">
+								<?php if ( ! is_wp_error( $wsam_all_cats ) ) : ?>
+									<?php foreach ( $wsam_all_cats as $wsam_cat ) : ?>
+										<option value="<?php echo esc_attr( $wsam_cat->term_id ); ?>" <?php selected( in_array( (int) $wsam_cat->term_id, $wsam_ex_cats, true ) ); ?>><?php echo esc_html( $this->category_label( $wsam_cat ) ); ?></option>
+									<?php endforeach; ?>
+								<?php endif; ?>
+							</select>
+							<p class="description"><?php esc_html_e( 'Every product in these categories (including their sub-categories) earns no commission for affiliates in this tier and gets no tier discount. Other tiers are not affected.', 'woocommerce-smart-affiliate-manager' ); ?></p>
 						</td>
 					</tr>
 				</table>
