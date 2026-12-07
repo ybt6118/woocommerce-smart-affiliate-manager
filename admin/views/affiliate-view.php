@@ -25,7 +25,8 @@ $wsam_ref_url  = $wsam_model->referral_url( $wsam_model->referral_code( $affilia
 
 $wsam_group = null;
 if ( ! empty( $affiliate->group_id ) && class_exists( 'WSAM_Affiliate_Groups' ) ) {
-	$wsam_group = ( new WSAM_Affiliate_Groups() )->get( (int) $affiliate->group_id );
+	$wsam_tiers = new WSAM_Affiliate_Groups();
+	$wsam_group = $wsam_tiers->effective_group( $wsam_tiers->get( (int) $affiliate->group_id ) );
 }
 $wsam_type = ( $wsam_group && (float) $wsam_group->commission_rate > 0 ) ? $wsam_group->commission_type : $affiliate->commission_type;
 $wsam_rate = ( $wsam_group && (float) $wsam_group->commission_rate > 0 ) ? (float) $wsam_group->commission_rate : (float) $affiliate->commission_rate;

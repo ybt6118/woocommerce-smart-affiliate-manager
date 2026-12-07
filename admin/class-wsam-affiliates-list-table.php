@@ -188,7 +188,8 @@ class WSAM_Affiliates_List_Table extends WP_List_Table {
 		if ( 'approved' !== $item->status || empty( $item->group_id ) || ! class_exists( 'WSAM_Affiliate_Groups' ) ) {
 			return '<span style="color:#646970;">&mdash;</span>';
 		}
-		$group = ( new WSAM_Affiliate_Groups() )->get( (int) $item->group_id );
+		$tiers = new WSAM_Affiliate_Groups();
+		$group = $tiers->effective_group( $tiers->get( (int) $item->group_id ) );
 		if ( ! $group ) {
 			return '<span style="color:#646970;">&mdash;</span>';
 		}
@@ -200,7 +201,8 @@ class WSAM_Affiliates_List_Table extends WP_List_Table {
 		} else {
 			$value = wp_kses_post( wc_price( $rate ) );
 		}
-		return $value . '<br><small>' . esc_html( $group->name ) . '</small>';
+		$campaign = ( is_array( $group->active_campaign ) && '' !== $group->active_campaign['label'] ) ? ' &middot; ' . esc_html( $group->active_campaign['label'] ) : '';
+		return $value . '<br><small>' . esc_html( $group->name ) . $campaign . '</small>';
 	}
 
 	/**

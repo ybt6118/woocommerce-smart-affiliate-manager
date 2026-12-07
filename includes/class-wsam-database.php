@@ -24,7 +24,7 @@ class WSAM_Database {
 	/**
 	 * Current schema version. Bump when tables change.
 	 */
-	const DB_VERSION = '1.12.0';
+	const DB_VERSION = '1.21.0';
 
 	/**
 	 * One-time clean-up flag for "approve only completed orders" (1.15.0).
@@ -228,6 +228,7 @@ class WSAM_Database {
 			gifts LONGTEXT NULL,
 			excluded_products TEXT NULL,
 			excluded_categories TEXT NULL,
+			campaigns LONGTEXT NULL,
 			created_at DATETIME NOT NULL DEFAULT '0000-00-00 00:00:00',
 			updated_at DATETIME NOT NULL DEFAULT '0000-00-00 00:00:00',
 			PRIMARY KEY  (id)

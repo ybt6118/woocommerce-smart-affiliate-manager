@@ -22,6 +22,19 @@
 			});
 		}
 
+		// Tier campaign dates: add / remove rows.
+		var $camps = $('#wsam-campaign-rows');
+		if ($camps.length) {
+			$('#wsam-campaign-add').on('click', function () {
+				var i = parseInt($camps.attr('data-next'), 10) || 0;
+				var html = $('#wsam-campaign-row-template').html().replace(/__i__/g, i);
+				$camps.attr('data-next', i + 1).append(html);
+			});
+			$camps.on('click', '.wsam-campaign-remove', function () {
+				$(this).closest('.wsam-campaign-row').remove();
+			});
+		}
+
 		// Confirm destructive bulk actions.
 		$('form').on('submit', function () {
 			var action = $(this).find('select[name="action"]').val();

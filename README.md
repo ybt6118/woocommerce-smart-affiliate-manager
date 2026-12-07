@@ -12,7 +12,7 @@ Developed by **[Uniczen](https://uniczen.com/)**.
 - Sign-up form with compulsory full name, email, password, website / social link, mobile number, payment email and bank details
 - Approval, rejection and suspension, with notification emails
 - Affiliate details screen (Affiliates → **View details**) showing contact, payment and programme details, earnings and counts, with Approve / Reject / Suspend / Edit buttons
-- Tiers (affiliate groups) with their own commission rates
+- Tiers (affiliate groups) with their own commission rates, customer discounts and optional dated campaigns (different commission / customer discount per date range)
 - Unique affiliate codes and optional personal referral slugs
 
 **Tracking & commission**
@@ -83,6 +83,10 @@ New versions appear on the Plugins page when a new GitHub release is published t
 | `wsam_affiliate_max_links` | filter | Maximum links an affiliate may create |
 
 ## Changelog
+
+### 1.21.0
+- New: **campaign dates on affiliate tiers**. On Affiliates → Tiers, each tier has a "Campaign dates" table. Add rows with a start date, an end date, the affiliate commission and the customer discount for that period (for example 1-15 Dec: 15% commission and 10% customer discount). While a campaign is running, affiliates in the tier earn its commission and the customers they refer get its discount instead of the tier's normal rates. Leave a rate empty to keep the tier's normal value; enter 0 for none. Outside every campaign the normal rates apply. If two campaigns overlap, the one that starts later is used.
+- The commission is fixed when the order is placed, so orders already recorded are not changed. The Tiers table and the Affiliates list show the campaign that is active now.
 
 ### 1.20.0
 - New: the **Export CSV** button on the Affiliates page now includes each affiliate's bank details (Bank Name, Bank Account Name, Bank Account Number). Account numbers are written so Excel keeps leading zeros.

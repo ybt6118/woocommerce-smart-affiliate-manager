@@ -14,6 +14,11 @@
  *
  * Since 1.8.0 a tier can also give a free gift product (see WSAM_Tier_Gift).
  *
+ * Since 1.21.0 a tier can have campaign periods: a start and end date with
+ * their own commission and customer discount. While a campaign is active it
+ * replaces the tier's normal commission and/or discount; outside every
+ * campaign the tier's normal values apply.
+ *
  * @package WSAM
  */
 
@@ -152,6 +157,12 @@ class WSAM_Affiliate_Groups {
 			$data['gifts'] = $gifts ? wp_json_encode( $gifts ) : '';
 		}
 
+		// Campaign periods: stored as JSON in `campaigns`.
+		if ( array_key_exists( 'campaigns', $data ) ) {
+			$campaigns         = self::sanitize_campaigns( $data['campaigns'] );
+			$data['campaigns'] = $campaigns ? wp_json_encode( $campaigns ) : '';
+		}
+
 		$fields = array(
 			'name'            => isset( $data['name'] ) ? sanitize_text_field( $data['name'] ) : '',
 			'commission_type' => ( isset( $data['commission_type'] ) && 'fixed' === $data['commission_type'] ) ? 'fixed' : 'percentage',
@@ -165,12 +176,13 @@ class WSAM_Affiliate_Groups {
 			'gifts'           => isset( $data['gifts'] ) ? (string) $data['gifts'] : '',
 			'excluded_products'   => self::ids_to_string( isset( $data['excluded_products'] ) ? $data['excluded_products'] : array() ),
 			'excluded_categories' => self::ids_to_string( isset( $data['excluded_categories'] ) ? $data['excluded_categories'] : array() ),
+			'campaigns'       => isset( $data['campaigns'] ) ? (string) $data['campaigns'] : '',
 			'updated_at'      => $now,
 		);
 		if ( 'percentage' === $fields['customer_discount_type'] && $fields['customer_discount_value'] > 100 ) {
 			$fields['customer_discount_value'] = 100;
 		}
-		$formats = array( '%s', '%s', '%f', '%d', '%s', '%f', '%d', '%d', '%f', '%s', '%s', '%s', '%s' );
+		$formats = array( '%s', '%s', '%f', '%d', '%s', '%f', '%d', '%d', '%f', '%s', '%s', '%s', '%s', '%s' );
 
 		if ( ! empty( $data['id'] ) ) {
 			// Partial update: only touch the columns the caller supplied, so e.g.
@@ -206,6 +218,228 @@ class WSAM_Affiliate_Groups {
 		$wpdb->delete( WSAM_Database::groups(), array( 'id' => $id ), array( '%d' ) );
 		// Detach affiliates from the deleted group.
 		$wpdb->update( WSAM_Database::affiliates(), array( 'group_id' => 0 ), array( 'group_id' => $id ), array( '%d' ), array( '%d' ) );
+	}
+
+	/* --------------------------------------------------------------------- *
+	 *  Campaign periods (since 1.21.0)
+	 * --------------------------------------------------------------------- */
+
+	/**
+	 * A valid Y-m-d date, or an empty string.
+	 *
+	 * @param mixed $date Raw value.
+	 * @return string
+	 */
+	private static function clean_date( $date ) {
+		$date = is_scalar( $date ) ? trim( (string) $date ) : '';
+		if ( preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', $date, $m ) && checkdate( (int) $m[2], (int) $m[3], (int) $m[1] ) ) {
+			return $date;
+		}
+		return '';
+	}
+
+	/**
+	 * A non-negative number, or null when the value is empty / not numeric.
+	 *
+	 * @param mixed $value Raw value.
+	 * @return float|null
+	 */
+	private static function clean_number( $value ) {
+		if ( is_null( $value ) || ! is_scalar( $value ) ) {
+			return null;
+		}
+		$value = trim( (string) $value );
+		if ( '' === $value || ! is_numeric( $value ) ) {
+			return null;
+		}
+		return max( 0.0, (float) $value );
+	}
+
+	/**
+	 * Clean up a raw list of campaign periods.
+	 *
+	 * A campaign needs at least one date and at least one value (commission
+	 * rate or customer discount). An empty value means "keep the tier's normal
+	 * value"; 0 means "none". Start and end dates are inclusive.
+	 *
+	 * @param mixed $raw List of rows (label, start, end, commission_type, commission_rate, discount_type, discount_value).
+	 * @return array Clean list, sorted by start date.
+	 */
+	public static function sanitize_campaigns( $raw ) {
+		$out = array();
+		if ( ! is_array( $raw ) ) {
+			return $out;
+		}
+		foreach ( $raw as $row ) {
+			if ( ! is_array( $row ) ) {
+				continue;
+			}
+			$start = self::clean_date( isset( $row['start'] ) ? $row['start'] : '' );
+			$end   = self::clean_date( isset( $row['end'] ) ? $row['end'] : '' );
+			if ( '' === $start && '' === $end ) {
+				continue;
+			}
+			if ( '' !== $start && '' !== $end && $end < $start ) {
+				$swap  = $start;
+				$start = $end;
+				$end   = $swap;
+			}
+			$c_rate = self::clean_number( isset( $row['commission_rate'] ) ? $row['commission_rate'] : null );
+			$d_val  = self::clean_number( isset( $row['discount_value'] ) ? $row['discount_value'] : null );
+			if ( null === $c_rate && null === $d_val ) {
+				continue;
+			}
+			$c_type = ( isset( $row['commission_type'] ) && 'fixed' === $row['commission_type'] ) ? 'fixed' : 'percentage';
+			$d_type = ( isset( $row['discount_type'] ) && 'fixed' === $row['discount_type'] ) ? 'fixed' : 'percentage';
+			if ( null !== $c_rate && 'percentage' === $c_type ) {
+				$c_rate = min( 100.0, $c_rate );
+			}
+			if ( null !== $d_val && 'percentage' === $d_type ) {
+				$d_val = min( 100.0, $d_val );
+			}
+			$out[] = array(
+				'label'           => wp_html_excerpt( sanitize_text_field( isset( $row['label'] ) ? (string) $row['label'] : '' ), 100 ),
+				'start'           => $start,
+				'end'             => $end,
+				'commission_type' => $c_type,
+				'commission_rate' => $c_rate,
+				'discount_type'   => $d_type,
+				'discount_value'  => $d_val,
+			);
+		}
+		usort(
+			$out,
+			function ( $a, $b ) {
+				return strcmp( $a['start'], $b['start'] );
+			}
+		);
+		return $out;
+	}
+
+	/**
+	 * The campaign periods of a tier.
+	 *
+	 * @param object|null $group Group row.
+	 * @return array
+	 */
+	public static function get_campaigns( $group ) {
+		if ( ! $group || empty( $group->campaigns ) ) {
+			return array();
+		}
+		$decoded = json_decode( (string) $group->campaigns, true );
+		return is_array( $decoded ) ? self::sanitize_campaigns( $decoded ) : array();
+	}
+
+	/**
+	 * The campaign running today (site time zone) for a tier, if any. When
+	 * campaigns overlap, the one that starts latest is used.
+	 *
+	 * @param object|null $group Group row.
+	 * @param string      $today Optional Y-m-d date to check instead of today.
+	 * @return array|null Campaign row.
+	 */
+	public function active_campaign( $group, $today = '' ) {
+		$today = self::clean_date( $today );
+		if ( '' === $today ) {
+			$today = current_time( 'Y-m-d' );
+		}
+		$best = null;
+		foreach ( self::get_campaigns( $group ) as $c ) {
+			if ( '' !== $c['start'] && $today < $c['start'] ) {
+				continue;
+			}
+			if ( '' !== $c['end'] && $today > $c['end'] ) {
+				continue;
+			}
+			if ( null === $best || $c['start'] >= $best['start'] ) {
+				$best = $c;
+			}
+		}
+
+		/**
+		 * Filter the active campaign of a tier.
+		 *
+		 * @since 1.21.0
+		 *
+		 * @param array|null  $best  Campaign row or null.
+		 * @param object|null $group Group row.
+		 * @param string      $today Y-m-d date checked.
+		 */
+		return apply_filters( 'wsam_tier_active_campaign', $best, $group, $today );
+	}
+
+	/**
+	 * The tier as it applies today: a copy of the group row whose commission
+	 * and customer discount are replaced by the active campaign's values.
+	 * The copy has an `active_campaign` property (array or null).
+	 *
+	 * @param object|null $group Group row.
+	 * @return object|null
+	 */
+	public function effective_group( $group ) {
+		if ( ! $group ) {
+			return $group;
+		}
+		$eff                  = clone $group;
+		$eff->active_campaign = $this->active_campaign( $group );
+		$c                    = $eff->active_campaign;
+		if ( is_array( $c ) ) {
+			if ( isset( $c['commission_rate'] ) && null !== $c['commission_rate'] ) {
+				$eff->commission_type = $c['commission_type'];
+				$eff->commission_rate = (float) $c['commission_rate'];
+			}
+			if ( isset( $c['discount_value'] ) && null !== $c['discount_value'] ) {
+				$eff->customer_discount_type  = $c['discount_type'];
+				$eff->customer_discount_value = (float) $c['discount_value'];
+			}
+		}
+		return $eff;
+	}
+
+	/**
+	 * "10%" or "RM5.00".
+	 *
+	 * @param string $type     percentage|fixed.
+	 * @param float  $value    Value.
+	 * @param string $currency Currency symbol.
+	 * @return string
+	 */
+	private function format_value( $type, $value, $currency ) {
+		return 'fixed' === $type ? $currency . number_format_i18n( (float) $value, 2 ) : number_format_i18n( (float) $value, 2 ) . '%';
+	}
+
+	/**
+	 * Human summary of a tier's campaigns for the tiers table (HTML, escaped).
+	 *
+	 * @param object $g        Group row.
+	 * @param string $currency Currency symbol.
+	 * @return string
+	 */
+	private function campaign_summary( $g, $currency ) {
+		$campaigns = self::get_campaigns( $g );
+		if ( ! $campaigns ) {
+			return '';
+		}
+		$active = $this->active_campaign( $g );
+		$lines  = array();
+		foreach ( $campaigns as $c ) {
+			$parts = array();
+			if ( null !== $c['commission_rate'] ) {
+				/* translators: %s commission value */
+				$parts[] = sprintf( __( 'commission %s', 'woocommerce-smart-affiliate-manager' ), $this->format_value( $c['commission_type'], $c['commission_rate'], $currency ) );
+			}
+			if ( null !== $c['discount_value'] ) {
+				/* translators: %s discount value */
+				$parts[] = sprintf( __( 'customer discount %s', 'woocommerce-smart-affiliate-manager' ), $this->format_value( $c['discount_type'], $c['discount_value'], $currency ) );
+			}
+			$range = ( '' !== $c['start'] ? $c['start'] : '…' ) . ' → ' . ( '' !== $c['end'] ? $c['end'] : '…' );
+			$line  = esc_html( ( '' !== $c['label'] ? $c['label'] . ': ' : '' ) . $range . ' — ' . implode( ', ', $parts ) );
+			if ( $active && $active === $c ) {
+				$line = '<strong>' . $line . ' (' . esc_html__( 'active now', 'woocommerce-smart-affiliate-manager' ) . ')</strong>';
+			}
+			$lines[] = $line;
+		}
+		return implode( '<br>', $lines );
 	}
 
 	/* --------------------------------------------------------------------- *
@@ -314,7 +548,14 @@ class WSAM_Affiliate_Groups {
 		if ( ! $affiliate || empty( $affiliate->group_id ) ) {
 			return $result;
 		}
-		$group = $this->get( (int) $affiliate->group_id );
+		$group = $this->effective_group( $this->get( (int) $affiliate->group_id ) );
+		// An active campaign with its own commission always wins, even at 0.
+		if ( $group && is_array( $group->active_campaign ) && null !== $group->active_campaign['commission_rate'] ) {
+			return array(
+				'type' => $group->commission_type,
+				'rate' => (float) $group->commission_rate,
+			);
+		}
 		if ( $group && (float) $group->commission_rate > 0 ) {
 			return array(
 				'type' => $group->commission_type,
@@ -364,11 +605,13 @@ class WSAM_Affiliate_Groups {
 			return null;
 		}
 		$gid = (int) $affiliate->group_id;
-		if ( ! array_key_exists( $gid, $cache ) ) {
-			$group         = $this->get( $gid );
-			$cache[ $gid ] = ( $group && isset( $group->customer_discount_value ) && (float) $group->customer_discount_value > 0 ) ? $group : null;
+		// The campaign running today (if any) decides the discount.
+		$key = $gid . '|' . current_time( 'Y-m-d' );
+		if ( ! array_key_exists( $key, $cache ) ) {
+			$group         = $this->effective_group( $this->get( $gid ) );
+			$cache[ $key ] = ( $group && isset( $group->customer_discount_value ) && (float) $group->customer_discount_value > 0 ) ? $group : null;
 		}
-		return apply_filters( 'wsam_tier_discount_group', $cache[ $gid ], $affiliate );
+		return apply_filters( 'wsam_tier_discount_group', $cache[ $key ], $affiliate );
 	}
 
 	/**
@@ -747,6 +990,7 @@ class WSAM_Affiliate_Groups {
 				'gift_min_spend'          => isset( $_POST['gift_min_spend'] ) ? (float) $_POST['gift_min_spend'] : 0,
 				'excluded_products'       => isset( $_POST['excluded_products'] ) ? array_map( 'absint', (array) wp_unslash( $_POST['excluded_products'] ) ) : array(),
 				'excluded_categories'     => isset( $_POST['excluded_categories'] ) ? array_map( 'absint', (array) wp_unslash( $_POST['excluded_categories'] ) ) : array(),
+				'campaigns'               => isset( $_POST['campaigns'] ) ? (array) wp_unslash( $_POST['campaigns'] ) : array(), // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- cleaned in sanitize_campaigns().
 			)
 		);
 
@@ -818,6 +1062,7 @@ class WSAM_Affiliate_Groups {
 			'gifts'                   => '',
 			'excluded_products'       => '',
 			'excluded_categories'     => '',
+			'campaigns'               => '',
 		);
 		?>
 		<div class="wrap">
@@ -838,11 +1083,12 @@ class WSAM_Affiliate_Groups {
 					<th><?php esc_html_e( 'Customer discount', 'woocommerce-smart-affiliate-manager' ); ?></th>
 					<th><?php esc_html_e( 'Free gift', 'woocommerce-smart-affiliate-manager' ); ?></th>
 					<th><?php esc_html_e( 'Excluded', 'woocommerce-smart-affiliate-manager' ); ?></th>
+					<th><?php esc_html_e( 'Campaigns', 'woocommerce-smart-affiliate-manager' ); ?></th>
 					<th></th>
 				</tr></thead>
 				<tbody>
 					<?php if ( empty( $groups ) ) : ?>
-						<tr><td colspan="7"><?php esc_html_e( 'No tiers yet.', 'woocommerce-smart-affiliate-manager' ); ?></td></tr>
+						<tr><td colspan="8"><?php esc_html_e( 'No tiers yet.', 'woocommerce-smart-affiliate-manager' ); ?></td></tr>
 					<?php else : ?>
 						<?php foreach ( $groups as $g ) : ?>
 							<tr>
@@ -871,6 +1117,12 @@ class WSAM_Affiliate_Groups {
 									<?php
 									$wsam_ex = $this->exclusion_summary( $g );
 									echo '' !== $wsam_ex ? esc_html( $wsam_ex ) : '&mdash;';
+									?>
+								</td>
+								<td>
+									<?php
+									$wsam_camp = $this->campaign_summary( $g, $currency );
+									echo '' !== $wsam_camp ? wp_kses( $wsam_camp, array( 'br' => array(), 'strong' => array() ) ) : '&mdash;';
 									?>
 								</td>
 								<td>
@@ -924,6 +1176,77 @@ class WSAM_Affiliate_Groups {
 								<option value="fixed" <?php selected( 'fixed', $form->customer_discount_type ); ?>><?php echo esc_html( sprintf( /* translators: %s currency symbol */ __( 'Fixed per unit (%s)', 'woocommerce-smart-affiliate-manager' ), $currency ) ); ?></option>
 							</select>
 							<p class="description"><?php esc_html_e( 'Automatic discount on every cart item for customers referred by an affiliate in this tier. 0 = no discount. If a link discount or Discount Rule gives a lower price, that price is used instead — discounts never stack. Items inside a product bundle get this discount on top of the bundle price.', 'woocommerce-smart-affiliate-manager' ); ?></p>
+						</td>
+					</tr>
+					<?php
+					$wsam_campaigns = self::get_campaigns( $form );
+					$wsam_active    = ! empty( $form->id ) ? $this->active_campaign( $form ) : null;
+					$wsam_camp_row  = function ( $i, $c ) {
+						$c = wp_parse_args(
+							(array) $c,
+							array(
+								'label'           => '',
+								'start'           => '',
+								'end'             => '',
+								'commission_type' => 'percentage',
+								'commission_rate' => null,
+								'discount_type'   => 'percentage',
+								'discount_value'  => null,
+							)
+						);
+						$n = 'campaigns[' . $i . ']';
+						ob_start();
+						?>
+						<tr class="wsam-campaign-row">
+							<td><input type="text" name="<?php echo esc_attr( $n ); ?>[label]" value="<?php echo esc_attr( $c['label'] ); ?>" placeholder="<?php esc_attr_e( 'e.g. 11.11 Sale', 'woocommerce-smart-affiliate-manager' ); ?>" style="width:140px"></td>
+							<td><input type="date" name="<?php echo esc_attr( $n ); ?>[start]" value="<?php echo esc_attr( $c['start'] ); ?>"></td>
+							<td><input type="date" name="<?php echo esc_attr( $n ); ?>[end]" value="<?php echo esc_attr( $c['end'] ); ?>"></td>
+							<td>
+								<input type="number" step="0.01" min="0" name="<?php echo esc_attr( $n ); ?>[commission_rate]" value="<?php echo null === $c['commission_rate'] ? '' : esc_attr( (float) $c['commission_rate'] ); ?>" style="width:80px" placeholder="<?php esc_attr_e( 'tier rate', 'woocommerce-smart-affiliate-manager' ); ?>">
+								<select name="<?php echo esc_attr( $n ); ?>[commission_type]">
+									<option value="percentage" <?php selected( 'percentage', $c['commission_type'] ); ?>>%</option>
+									<option value="fixed" <?php selected( 'fixed', $c['commission_type'] ); ?>><?php echo esc_html( get_woocommerce_currency_symbol() ); ?></option>
+								</select>
+							</td>
+							<td>
+								<input type="number" step="0.01" min="0" name="<?php echo esc_attr( $n ); ?>[discount_value]" value="<?php echo null === $c['discount_value'] ? '' : esc_attr( (float) $c['discount_value'] ); ?>" style="width:80px" placeholder="<?php esc_attr_e( 'tier discount', 'woocommerce-smart-affiliate-manager' ); ?>">
+								<select name="<?php echo esc_attr( $n ); ?>[discount_type]">
+									<option value="percentage" <?php selected( 'percentage', $c['discount_type'] ); ?>>%</option>
+									<option value="fixed" <?php selected( 'fixed', $c['discount_type'] ); ?>><?php echo esc_html( get_woocommerce_currency_symbol() ); ?></option>
+								</select>
+							</td>
+							<td><button type="button" class="button wsam-campaign-remove"><?php esc_html_e( 'Remove', 'woocommerce-smart-affiliate-manager' ); ?></button></td>
+						</tr>
+						<?php
+						return ob_get_clean();
+					};
+					?>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Campaign dates', 'woocommerce-smart-affiliate-manager' ); ?></th>
+						<td>
+							<table class="widefat striped" style="max-width:900px">
+								<thead><tr>
+									<th><?php esc_html_e( 'Campaign name', 'woocommerce-smart-affiliate-manager' ); ?></th>
+									<th><?php esc_html_e( 'Start date', 'woocommerce-smart-affiliate-manager' ); ?></th>
+									<th><?php esc_html_e( 'End date', 'woocommerce-smart-affiliate-manager' ); ?></th>
+									<th><?php esc_html_e( 'Affiliate commission', 'woocommerce-smart-affiliate-manager' ); ?></th>
+									<th><?php esc_html_e( 'Customer discount', 'woocommerce-smart-affiliate-manager' ); ?></th>
+									<th></th>
+								</tr></thead>
+								<tbody id="wsam-campaign-rows" data-next="<?php echo esc_attr( count( $wsam_campaigns ) ); ?>">
+									<?php
+									foreach ( array_values( $wsam_campaigns ) as $wsam_ci => $wsam_c ) {
+										echo $wsam_camp_row( $wsam_ci, $wsam_c ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built with escaped values above.
+									}
+									?>
+								</tbody>
+							</table>
+							<script type="text/template" id="wsam-campaign-row-template"><?php echo $wsam_camp_row( '__i__', array() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></script>
+							<p><button type="button" class="button" id="wsam-campaign-add"><?php esc_html_e( '+ Add campaign dates', 'woocommerce-smart-affiliate-manager' ); ?></button></p>
+							<?php if ( $wsam_active ) : ?>
+								<p><strong><?php echo esc_html( sprintf( /* translators: %s campaign name */ __( 'Active now: %s', 'woocommerce-smart-affiliate-manager' ), '' !== $wsam_active['label'] ? $wsam_active['label'] : $wsam_active['start'] . ' → ' . $wsam_active['end'] ) ); ?></strong></p>
+							<?php endif; ?>
+							<p class="description"><?php esc_html_e( 'Use different dates for different campaigns. From the start date to the end date (both included, site time zone) affiliates in this tier earn the campaign commission and customers they refer get the campaign discount, instead of this tier\'s normal rates above. Leave a rate empty to keep the tier\'s normal value for it; enter 0 for none. Outside every campaign the normal rates apply. If two campaigns overlap, the one that starts later is used. The commission is fixed when the order is placed, so earlier orders are not changed. Remove a row to delete a campaign.', 'woocommerce-smart-affiliate-manager' ); ?></p>
 						</td>
 					</tr>
 					<?php
