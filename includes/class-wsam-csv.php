@@ -242,17 +242,52 @@ class WSAM_CSV {
 	}
 
 	/**
+	 * Campaign name(s) and commission rate(s) used for a referral's order, as
+	 * saved when the order was attributed. Blank for referrals recorded before
+	 * 1.22.0, and for upline bonus rows (they use their own rate).
+	 *
+	 * @since 1.22.0
+	 * @param object $r Referral row.
+	 * @return array { 0: campaign, 1: commission rate }
+	 */
+	private static function commission_info( $r ) {
+		if ( ! $r->order_id || ! function_exists( 'wc_get_order' ) || ( isset( $r->referral_source ) && 'upline' === $r->referral_source ) ) {
+			return array( '', '' );
+		}
+		$order = wc_get_order( (int) $r->order_id );
+		if ( ! $order instanceof WC_Order ) {
+			return array( '', '' );
+		}
+		$saved = (string) $order->get_meta( WSAM_Tracking::COMMISSION_INFO_META );
+		$info  = '' !== $saved ? json_decode( $saved, true ) : null;
+		if ( ! is_array( $info ) ) {
+			return array( '', '' );
+		}
+		$rates = array();
+		foreach ( isset( $info['rates'] ) && is_array( $info['rates'] ) ? $info['rates'] : array() as $row ) {
+			if ( ! isset( $row['type'], $row['rate'] ) ) {
+				continue;
+			}
+			$rates[] = 'fixed' === $row['type']
+				? self::money( $row['rate'] ) . ' ' . __( 'fixed', 'woocommerce-smart-affiliate-manager' )
+				: rtrim( rtrim( number_format( (float) $row['rate'], 2, '.', '' ), '0' ), '.' ) . '%';
+		}
+		$campaigns = isset( $info['campaigns'] ) && is_array( $info['campaigns'] ) ? array_map( 'strval', $info['campaigns'] ) : array();
+		return array( self::safe_cell( implode( ' / ', $campaigns ) ), implode( ' / ', array_unique( $rates ) ) );
+	}
+
+	/**
 	 * Export referrals.
 	 *
 	 * @param array $args Query args.
 	 */
 	private static function export_referrals( $args ) {
 		$rows      = ( new WSAM_Referral() )->query( array_merge( array( 'per_page' => 100000 ), $args ) );
-		$headers   = array( 'ID', 'Affiliate Name', 'Affiliate Email', 'Order ID', 'Customer Name', 'Billing Phone', 'Source', 'Commission', 'Order Sub-total (excl. shipping)', 'Shipping', 'Order Total', 'Status', 'Created', 'Remark' );
+		$headers   = array( 'ID', 'Affiliate Name', 'Affiliate Email', 'Order ID', 'Customer Name', 'Billing Phone', 'Source', 'Campaign', 'Commission Rate', 'Commission', 'Order Sub-total (excl. shipping)', 'Shipping', 'Order Total', 'Total Sales (incl. shipping)', 'Status', 'Created', 'Remark' );
 		$data_rows = array();
 		foreach ( $rows as $r ) {
 			$amounts     = WSAM_Reports::order_amounts( $r->order_id, (float) $r->order_total );
-			$data_rows[] = array( $r->id, ...self::affiliate_contact( $r->affiliate_id ), $r->order_id, ...self::order_customer( $r->order_id ), $r->referral_source, self::money( $r->commission_amount ), self::money( $amounts['subtotal'] ), self::money( $amounts['shipping'] ), self::money( $amounts['total'] ), $r->status, $r->created_at, self::commission_remark( $r, $amounts['shipping'] ) );
+			$data_rows[] = array( $r->id, ...self::affiliate_contact( $r->affiliate_id ), $r->order_id, ...self::order_customer( $r->order_id ), $r->referral_source, ...self::commission_info( $r ), self::money( $r->commission_amount ), self::money( $amounts['subtotal'] ), self::money( $amounts['shipping'] ), self::money( $amounts['total'] ), self::money( $amounts['subtotal'] + $amounts['shipping'] ), $r->status, $r->created_at, self::commission_remark( $r, $amounts['shipping'] ) );
 		}
 		self::output( 'wsam-referrals-' . gmdate( 'Ymd' ) . '.csv', $headers, $data_rows );
 	}

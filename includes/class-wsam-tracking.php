@@ -31,6 +31,14 @@ class WSAM_Tracking {
 	const EXCLUSIONS_META = '_wsam_commission_exclusions';
 
 	/**
+	 * Order meta: the commission rate(s) and tier campaign used for the order
+	 * (JSON: rates[{type,rate}], campaigns[]). Shown in the commission CSV.
+	 *
+	 * @since 1.22.0
+	 */
+	const COMMISSION_INFO_META = '_wsam_commission_info';
+
+	/**
 	 * Settings.
 	 *
 	 * @var WSAM_Settings
@@ -672,6 +680,8 @@ class WSAM_Tracking {
 		$commission = new WSAM_Commission();
 		$total_base = 0;
 		$total_comm = 0;
+		$rate_info  = array();
+		$camp_info  = array();
 
 		foreach ( $order->get_items() as $item ) {
 			if ( ! $item instanceof WC_Order_Item_Product ) {
@@ -686,8 +696,11 @@ class WSAM_Tracking {
 			$match_id   = $item->get_product_id();
 
 			$base = $commission->line_item_base( $item, $order );
-			$rate = $commission->resolve_rate( $affiliate, $match_id, $link );
-			$amt  = $commission->calculate_amount( $base, $rate['type'], $rate['rate'] );
+			WSAM_Affiliate_Groups::$last_campaign = '';
+			$rate     = $commission->resolve_rate( $affiliate, $match_id, $link );
+			$campaign = WSAM_Affiliate_Groups::$last_campaign;
+			$amt      = $commission->calculate_amount( $base, $rate['type'], $rate['rate'] );
+			$calc_amt = $amt;
 
 			/**
 			 * Filter the commission for one order line. Share & Earn points
@@ -704,6 +717,18 @@ class WSAM_Tracking {
 			 * @param int                   $match_id   Parent product id.
 			 */
 			$amt = max( 0, (float) apply_filters( 'wsam_line_item_commission', $amt, $item, $order, $affiliate, $link, $base, $match_id ) );
+
+			// Remember the rate / campaign for the CSV, unless a filter (e.g. Share & Earn
+			// points rules) changed the amount so the rate no longer explains it.
+			if ( abs( $amt - $calc_amt ) < 0.005 ) {
+				$rate_info[ $rate['type'] . ':' . (float) $rate['rate'] ] = array(
+					'type' => (string) $rate['type'],
+					'rate' => (float) $rate['rate'],
+				);
+				if ( '' !== $campaign ) {
+					$camp_info[ $campaign ] = true;
+				}
+			}
 
 			$total_base += $base;
 			$total_comm += $amt;
@@ -747,6 +772,15 @@ class WSAM_Tracking {
 		$order->update_meta_data( '_wsam_referral_id', (int) $referral_id );
 		$order->update_meta_data( '_wsam_referral_source', $source );
 		// Snapshot of the items left out of the commission (shown in the CSV export remark).
+		$order->update_meta_data(
+			self::COMMISSION_INFO_META,
+			wp_json_encode(
+				array(
+					'rates'     => array_values( $rate_info ),
+					'campaigns' => array_map( 'strval', array_keys( $camp_info ) ),
+				)
+			)
+		);
 		$order->update_meta_data( self::EXCLUSIONS_META, wp_json_encode( $this->commission_exclusions( $order, $affiliate, $link ) ) );
 		if ( $link ) {
 			$order->update_meta_data( '_wsam_link_id', (int) $link->id );

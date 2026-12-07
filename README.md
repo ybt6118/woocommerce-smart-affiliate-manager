@@ -84,6 +84,10 @@ New versions appear on the Plugins page when a new GitHub release is published t
 
 ## Changelog
 
+### 1.22.0
+- New: the commission CSV (Referrals and Reports → Export Commission CSV) has a **Campaign** column and a **Commission Rate** column for every order row, so you can see which tier campaign and which rate each commission was paid at. Both are saved when the order is attributed. Older referrals, and upline bonus rows, leave them blank.
+- New: the commission CSV has a **Total Sales (incl. shipping)** column (order sub-total plus shipping).
+
 ### 1.21.0
 - New: **campaign dates on affiliate tiers**. On Affiliates → Tiers, each tier has a "Campaign dates" table. Add rows with a start date, an end date, the affiliate commission and the customer discount for that period (for example 1-15 Dec: 15% commission and 10% customer discount). While a campaign is running, affiliates in the tier earn its commission and the customers they refer get its discount instead of the tier's normal rates. Leave a rate empty to keep the tier's normal value; enter 0 for none. Outside every campaign the normal rates apply. If two campaigns overlap, the one that starts later is used.
 - The commission is fixed when the order is placed, so orders already recorded are not changed. The Tiers table and the Affiliates list show the campaign that is active now.

@@ -38,6 +38,16 @@ class WSAM_Affiliate_Groups {
 	const CAP          = 'wsam_manage_affiliates';
 
 	/**
+	 * Name of the campaign that set the commission rate resolved last (empty
+	 * when the rate did not come from a tier campaign). WSAM_Tracking resets it
+	 * before each rate lookup and reads it to record the campaign on the order.
+	 *
+	 * @since 1.22.0
+	 * @var string
+	 */
+	public static $last_campaign = '';
+
+	/**
 	 * Register hooks.
 	 */
 	public function init() {
@@ -397,6 +407,22 @@ class WSAM_Affiliate_Groups {
 	}
 
 	/**
+	 * Display name of a campaign: its label, or its dates when it has none.
+	 *
+	 * @since 1.22.0
+	 * @param array $c Campaign row.
+	 * @return string
+	 */
+	public static function campaign_name( $c ) {
+		if ( ! empty( $c['label'] ) ) {
+			return (string) $c['label'];
+		}
+		$start = isset( $c['start'] ) ? (string) $c['start'] : '';
+		$end   = isset( $c['end'] ) ? (string) $c['end'] : '';
+		return trim( $start . ' to ' . $end );
+	}
+
+	/**
 	 * "10%" or "RM5.00".
 	 *
 	 * @param string $type     percentage|fixed.
@@ -551,6 +577,7 @@ class WSAM_Affiliate_Groups {
 		$group = $this->effective_group( $this->get( (int) $affiliate->group_id ) );
 		// An active campaign with its own commission always wins, even at 0.
 		if ( $group && is_array( $group->active_campaign ) && null !== $group->active_campaign['commission_rate'] ) {
+			self::$last_campaign = self::campaign_name( $group->active_campaign );
 			return array(
 				'type' => $group->commission_type,
 				'rate' => (float) $group->commission_rate,
