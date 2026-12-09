@@ -699,7 +699,7 @@ class WSAM_Tracking {
 			WSAM_Affiliate_Groups::$last_campaign = '';
 			$rate     = $commission->resolve_rate( $affiliate, $match_id, $link );
 			$campaign = WSAM_Affiliate_Groups::$last_campaign;
-			$amt      = $commission->calculate_amount( $base, $rate['type'], $rate['rate'] );
+			$amt      = $commission->calculate_amount( $base, $rate['type'], $rate['rate'], false ); // Unrounded: the order total is rounded once, below.
 			$calc_amt = $amt;
 
 			/**
@@ -733,6 +733,9 @@ class WSAM_Tracking {
 			$total_base += $base;
 			$total_comm += $amt;
 		}
+
+		// Round once, on the order's total commission (not on each line).
+		$total_comm = max( 0, round( $total_comm, wc_get_price_decimals() ) );
 
 		if ( $this->settings->is_enabled( 'commission_include_shipping' ) && ( ! $link || 'store' === $link->link_type || 'custom' === $link->link_type ) ) {
 			// Shipping only added for store-wide attribution to avoid mis-attributing shipping to a single product.

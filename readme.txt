@@ -8,7 +8,7 @@ Tested up to: 6.6
 Requires PHP: 7.4
 WC requires at least: 7.0
 WC tested up to: 9.0
-Stable tag: 1.22.0
+Stable tag: 1.23.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Copyright: © 2026 Uniczen Creation Sdn. Bhd. 201501023514 (1148843-X). All rights reserved.
@@ -83,6 +83,9 @@ Not through the obvious routes. Sharing to their own email address is rejected, 
 Only a salted hash of the IP is stored (configurable), never the raw IP.
 
 == Changelog ==
+
+= 1.23.0 =
+* Changed: **commission is now rounded once, on the order's total**, instead of on each item. Each item's commission is worked out to full precision and the order total is rounded to the shop's decimals (sen). Orders with several items now match the order's commissionable total x the rate. Referrals already recorded are not changed.
 
 = 1.22.0 =
 * New: the commission CSV (Referrals and Reports → Export Commission CSV) has a **Campaign** column and a **Commission Rate** column for every order row, so you can see which tier campaign and which rate each commission was paid at. Both are saved when the order is attributed. Older referrals, and upline bonus rows, leave them blank.

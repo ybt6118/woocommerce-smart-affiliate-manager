@@ -138,18 +138,24 @@ class WSAM_Commission {
 	/**
 	 * Calculate commission on a base amount using type + rate.
 	 *
-	 * @param float  $base Base amount.
-	 * @param string $type percentage|fixed.
-	 * @param float  $rate Rate value.
+	 * @param float  $base  Base amount.
+	 * @param string $type  percentage|fixed.
+	 * @param float  $rate  Rate value.
+	 * @param bool   $round Round to the shop's price decimals (default). Order
+	 *                      commission passes false so each line keeps its full
+	 *                      precision and only the order total is rounded (1.23.0).
 	 * @return float
 	 */
-	public function calculate_amount( $base, $type, $rate ) {
+	public function calculate_amount( $base, $type, $rate, $round = true ) {
 		if ( 'fixed' === $type ) {
 			$amount = (float) $rate;
 		} else {
 			$amount = ( (float) $base ) * ( (float) $rate / 100 );
 		}
-		$amount = max( 0, round( $amount, wc_get_price_decimals() ) );
+		$amount = max( 0, $amount );
+		if ( $round ) {
+			$amount = round( $amount, wc_get_price_decimals() );
+		}
 
 		/**
 		 * Filter the calculated commission amount.
