@@ -6,6 +6,8 @@
  * @var object $affiliate
  * @var array  $referrals
  * @var array  $payouts
+ * @var array  $referrals_pager
+ * @var array  $payouts_pager
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -47,6 +49,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 		<?php endif; ?>
 		</tbody>
 	</table>
+	<?php
+	$wsam_pager = $referrals_pager;
+	include WSAM_PLUGIN_DIR . 'templates/pager.php';
+	?>
 
 	<h3><?php esc_html_e( 'Payout History', 'woocommerce-smart-affiliate-manager' ); ?></h3>
 	<table class="wsam-table">
@@ -71,4 +77,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 		<?php endif; ?>
 		</tbody>
 	</table>
+	<?php
+	$wsam_pager = $payouts_pager;
+	include WSAM_PLUGIN_DIR . 'templates/pager.php';
+	?>
 </div>

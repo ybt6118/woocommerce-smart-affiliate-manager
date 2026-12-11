@@ -84,6 +84,9 @@ New versions appear on the Plugins page when a new GitHub release is published t
 
 ## Changelog
 
+### 1.24.0
+- Fixed: the affiliate's **Referrals** and **Payout History** tables now have **Previous / Next** buttons (20 rows per page). Before, the dashboard showed only the latest 20 and the reports shortcode the latest 100, with no way to see older records. No data was lost or changed.
+
 ### 1.23.0
 - Changed: **commission is now rounded once, on the order's total**, instead of on each item. Each item's commission is worked out to full precision and the order total is rounded to the shop's decimals (sen). Orders with several items now match the order's commissionable total x the rate. Referrals already recorded are not changed.
 

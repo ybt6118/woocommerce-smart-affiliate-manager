@@ -302,7 +302,7 @@ class WSAM_Payout {
 		$per_page = max( 1, absint( $args['per_page'] ) );
 		$offset   = ( max( 1, absint( $args['page'] ) ) - 1 ) * $per_page;
 
-		$sql   = "SELECT * FROM {$table} {$where} ORDER BY created_at DESC LIMIT %d OFFSET %d";
+		$sql   = "SELECT * FROM {$table} {$where} ORDER BY created_at DESC, id DESC LIMIT %d OFFSET %d";
 		$params[] = $per_page;
 		$params[] = $offset;
 

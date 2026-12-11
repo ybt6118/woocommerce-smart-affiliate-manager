@@ -110,9 +110,11 @@ class WSAM_Affiliate_Portal {
 		$reports  = new WSAM_Reports();
 		$lm       = new WSAM_Link_Manager();
 
+		$history = $this->history( $affiliate->id );
+
 		return $this->template(
 			'portal-dashboard',
-			array(
+			$history + array(
 				'affiliate' => $affiliate,
 				'notice'    => $this->flash(),
 				'settings'  => $this->settings,
@@ -125,8 +127,6 @@ class WSAM_Affiliate_Portal {
 					'conversion_rate'     => $reports->conversion_rate( $affiliate->id ),
 				),
 				'links'     => $lm->query( array( 'affiliate_id' => $affiliate->id, 'per_page' => 100 ) ),
-				'referrals' => $referral->query( array( 'affiliate_id' => $affiliate->id, 'per_page' => 20 ) ),
-				'payouts'   => ( new WSAM_Payout() )->query( array( 'affiliate_id' => $affiliate->id, 'per_page' => 20 ) ),
 				'top_links' => $reports->top_links( 5, $affiliate->id ),
 				'assets'    => get_option( 'wsam_marketing_assets', array() ),
 				'link_manager' => $lm,
@@ -185,15 +185,63 @@ class WSAM_Affiliate_Portal {
 		if ( ! $affiliate || 'approved' !== $affiliate->status ) {
 			return '<p>' . esc_html__( 'Affiliate access required.', 'woocommerce-smart-affiliate-manager' ) . '</p>';
 		}
-		$referral = new WSAM_Referral();
 		return $this->template(
 			'affiliate-reports',
-			array(
-				'affiliate' => $affiliate,
-				'referrals' => $referral->query( array( 'affiliate_id' => $affiliate->id, 'per_page' => 100 ) ),
-				'payouts'   => ( new WSAM_Payout() )->query( array( 'affiliate_id' => $affiliate->id, 'per_page' => 100 ) ),
-			)
+			$this->history( $affiliate->id ) + array( 'affiliate' => $affiliate )
 		);
+	}
+
+	/**
+	 * One page of the affiliate's referrals and payouts.
+	 *
+	 * @since 1.24.0
+	 *
+	 * @param int $affiliate_id Affiliate id.
+	 * @return array Template variables.
+	 */
+	private function history( $affiliate_id ) {
+		$referral = new WSAM_Referral();
+		$payout   = new WSAM_Payout();
+
+		/**
+		 * Filters how many rows the affiliate sees per page.
+		 *
+		 * @since 1.24.0
+		 *
+		 * @param int $per_page Rows per page.
+		 */
+		$per_page = max( 1, absint( apply_filters( 'wsam_portal_rows_per_page', 20 ) ) );
+
+		$data   = array();
+		$tables = array(
+			'referrals' => array( $referral, $referral->count_rows( $affiliate_id ), 'wsam_rpage' ),
+			'payouts'   => array( $payout, $payout->count_filtered( array( 'affiliate_id' => $affiliate_id ) ), 'wsam_ppage' ),
+		);
+
+		foreach ( $tables as $key => $table ) {
+			list( $model, $total, $param ) = $table;
+
+			$pages = max( 1, (int) ceil( $total / $per_page ) );
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only page number.
+			$page = isset( $_GET[ $param ] ) ? absint( wp_unslash( $_GET[ $param ] ) ) : 1;
+			$page = min( $pages, max( 1, $page ) );
+
+			$data[ $key ]            = $model->query(
+				array(
+					'affiliate_id' => $affiliate_id,
+					'per_page'     => $per_page,
+					'page'         => $page,
+				)
+			);
+			$data[ $key . '_pager' ] = array(
+				'param' => $param,
+				'page'  => $page,
+				'pages' => $pages,
+				'total' => (int) $total,
+			);
+		}
+
+		return $data;
 	}
 
 	/* --------------------------------------------------------------------- *

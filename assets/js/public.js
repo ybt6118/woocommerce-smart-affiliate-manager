@@ -22,6 +22,11 @@
 			activateTab(window.location.hash.replace('#', ''));
 		}
 
+		// After a Previous / Next tap, return to the history tables.
+		if (/[?&]wsam_[rp]page=/.test(window.location.search) && $('.wsam-reports').is(':visible')) {
+			$('.wsam-reports')[0].scrollIntoView();
+		}
+
 		// Bulk select: header checkbox toggles all rows; keep a live count.
 		function bulkCount() {
 			var n = $('.wsam-row-check:checked').length;

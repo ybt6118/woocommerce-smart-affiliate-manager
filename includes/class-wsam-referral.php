@@ -221,7 +221,7 @@ class WSAM_Referral {
 		$offset   = ( max( 1, absint( $args['page'] ) ) - 1 ) * $per_page;
 
 		$select = $args['ids_only'] ? 'id' : '*';
-		$sql    = "SELECT {$select} FROM {$table} {$where} ORDER BY {$orderby} {$order} LIMIT %d OFFSET %d";
+		$sql    = "SELECT {$select} FROM {$table} {$where} ORDER BY {$orderby} {$order}, id {$order} LIMIT %d OFFSET %d";
 		$params[] = $per_page;
 		$params[] = $offset;
 
@@ -254,6 +254,21 @@ class WSAM_Referral {
 			$sql = $wpdb->prepare( $sql, $params ); // phpcs:ignore WordPress.DB.PreparedSQL
 		}
 		return (float) $wpdb->get_var( $sql ); // phpcs:ignore WordPress.DB.PreparedSQL
+	}
+
+	/**
+	 * Count every row listed for an affiliate, bonus rows included, so that
+	 * paging matches what query() returns.
+	 *
+	 * @since 1.24.0
+	 *
+	 * @param int $affiliate_id Affiliate id.
+	 * @return int
+	 */
+	public function count_rows( $affiliate_id ) {
+		global $wpdb;
+		$table = WSAM_Database::referrals();
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE affiliate_id = %d", absint( $affiliate_id ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL
 	}
 
 	/**
