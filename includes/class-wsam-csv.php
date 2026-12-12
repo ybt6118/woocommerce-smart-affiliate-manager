@@ -287,7 +287,7 @@ class WSAM_CSV {
 		$data_rows = array();
 		foreach ( $rows as $r ) {
 			$amounts     = WSAM_Reports::order_amounts( $r->order_id, (float) $r->order_total );
-			$data_rows[] = array( $r->id, ...self::affiliate_contact( $r->affiliate_id ), $r->order_id, ...self::order_customer( $r->order_id ), $r->referral_source, ...self::commission_info( $r ), self::money( $r->commission_amount ), self::money( $amounts['subtotal'] ), self::money( $amounts['shipping'] ), self::money( $amounts['total'] ), self::money( $amounts['subtotal'] + $amounts['shipping'] ), $r->status, $r->created_at, self::commission_remark( $r, $amounts['shipping'] ) );
+			$data_rows[] = array( $r->id, ...self::affiliate_contact( $r->affiliate_id ), $r->order_id, ...self::order_customer( $r->order_id ), $r->referral_source, ...self::commission_info( $r ), self::money( $r->commission_amount ), self::money( $amounts['subtotal'] ), self::money( $amounts['shipping'] ), self::money( $amounts['total'] ), self::money( $amounts['subtotal'] + $amounts['shipping'] ), WSAM_Referral::status_label( $r ), $r->created_at, self::commission_remark( $r, $amounts['shipping'] ) );
 		}
 		self::output( 'wsam-referrals-' . gmdate( 'Ymd' ) . '.csv', $headers, $data_rows );
 	}

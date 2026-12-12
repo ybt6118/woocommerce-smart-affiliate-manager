@@ -22,8 +22,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 		<div class="wsam-card"><span class="wsam-card-label"><?php esc_html_e( 'Total Clicks', 'woocommerce-smart-affiliate-manager' ); ?></span><span class="wsam-card-value"><?php echo esc_html( $stats['total_clicks'] ); ?></span></div>
 		<div class="wsam-card"><span class="wsam-card-label"><?php esc_html_e( 'Total Referrals', 'woocommerce-smart-affiliate-manager' ); ?></span><span class="wsam-card-value"><?php echo esc_html( $stats['total_referrals'] ); ?></span></div>
 		<div class="wsam-card"><span class="wsam-card-label"><?php esc_html_e( 'Conversion Rate', 'woocommerce-smart-affiliate-manager' ); ?></span><span class="wsam-card-value"><?php echo esc_html( $stats['conversion_rate'] ); ?>%</span></div>
-		<div class="wsam-card"><span class="wsam-card-label"><?php esc_html_e( 'Pending Commission', 'woocommerce-smart-affiliate-manager' ); ?></span><span class="wsam-card-value"><?php echo wp_kses_post( wc_price( $stats['pending_commission'] ) ); ?></span></div>
-		<div class="wsam-card"><span class="wsam-card-label"><?php esc_html_e( 'Approved Commission', 'woocommerce-smart-affiliate-manager' ); ?></span><span class="wsam-card-value"><?php echo wp_kses_post( wc_price( $stats['approved_commission'] ) ); ?></span></div>
+		<div class="wsam-card"><span class="wsam-card-label"><?php esc_html_e( 'Processing Commission', 'woocommerce-smart-affiliate-manager' ); ?></span><span class="wsam-card-value"><?php echo wp_kses_post( wc_price( $stats['pending_commission'] ) ); ?></span></div>
+		<div class="wsam-card"><span class="wsam-card-label"><?php esc_html_e( 'Completed Commission', 'woocommerce-smart-affiliate-manager' ); ?></span><span class="wsam-card-value"><?php echo wp_kses_post( wc_price( $stats['approved_commission'] ) ); ?></span></div>
 		<div class="wsam-card"><span class="wsam-card-label"><?php esc_html_e( 'Paid Commission', 'woocommerce-smart-affiliate-manager' ); ?></span><span class="wsam-card-value"><?php echo wp_kses_post( wc_price( $stats['paid_commission'] ) ); ?></span></div>
 	</div>
 
@@ -71,7 +71,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 					<td>#<?php echo (int) $r->id; ?></td>
 					<td>#<?php echo (int) $r->order_id; ?></td>
 					<td><?php echo wp_kses_post( wc_price( (float) $r->commission_amount ) ); ?></td>
-					<td><?php echo esc_html( ucfirst( $r->status ) ); ?></td>
+					<td><?php echo esc_html( WSAM_Referral::status_label( $r ) ); ?></td>
 					<td><?php echo esc_html( mysql2date( get_option( 'date_format' ), $r->created_at ) ); ?></td>
 				</tr>
 			<?php endforeach; ?>

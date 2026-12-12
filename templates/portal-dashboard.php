@@ -73,8 +73,8 @@ $hide_bank       = $credit_reward && $settings->is_enabled( 'credit_hide_bank_fi
 				<div class="wsam-stat"><span><?php echo wp_kses_post( wc_price( $stats['paid_commission'] ) ); ?></span><?php esc_html_e( 'Total earned', 'woocommerce-smart-affiliate-manager' ); ?></div>
 			<?php endif; ?>
 			<?php else : ?>
-				<div class="wsam-stat"><span><?php echo wp_kses_post( wc_price( $stats['pending_commission'] ) ); ?></span><?php esc_html_e( 'Pending', 'woocommerce-smart-affiliate-manager' ); ?></div>
-				<div class="wsam-stat"><span><?php echo wp_kses_post( wc_price( $stats['approved_commission'] ) ); ?></span><?php esc_html_e( 'Approved', 'woocommerce-smart-affiliate-manager' ); ?></div>
+				<div class="wsam-stat"><span><?php echo wp_kses_post( wc_price( $stats['pending_commission'] ) ); ?></span><?php esc_html_e( 'Processing', 'woocommerce-smart-affiliate-manager' ); ?></div>
+				<div class="wsam-stat"><span><?php echo wp_kses_post( wc_price( $stats['approved_commission'] ) ); ?></span><?php esc_html_e( 'Completed', 'woocommerce-smart-affiliate-manager' ); ?></div>
 				<div class="wsam-stat"><span><?php echo wp_kses_post( wc_price( $stats['paid_commission'] ) ); ?></span><?php esc_html_e( 'Paid', 'woocommerce-smart-affiliate-manager' ); ?></div>
 			<?php endif; ?>
 		</div>

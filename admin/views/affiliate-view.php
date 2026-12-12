@@ -113,8 +113,8 @@ $wsam_row = static function ( $label, $value ) use ( $wsam_dash ) {
 	</p>
 
 	<div class="wsam-cards">
-		<div class="wsam-card"><span class="wsam-card-label"><?php esc_html_e( 'Pending', 'woocommerce-smart-affiliate-manager' ); ?></span><span class="wsam-card-value"><?php echo wp_kses_post( wc_price( $wsam_referral->sum_commission( $affiliate->id, 'pending' ) ) ); ?></span></div>
-		<div class="wsam-card"><span class="wsam-card-label"><?php esc_html_e( 'Approved', 'woocommerce-smart-affiliate-manager' ); ?></span><span class="wsam-card-value"><?php echo wp_kses_post( wc_price( $wsam_referral->sum_commission( $affiliate->id, 'approved' ) ) ); ?></span></div>
+		<div class="wsam-card"><span class="wsam-card-label"><?php esc_html_e( 'Processing', 'woocommerce-smart-affiliate-manager' ); ?></span><span class="wsam-card-value"><?php echo wp_kses_post( wc_price( $wsam_referral->sum_commission( $affiliate->id, 'pending' ) ) ); ?></span></div>
+		<div class="wsam-card"><span class="wsam-card-label"><?php esc_html_e( 'Completed', 'woocommerce-smart-affiliate-manager' ); ?></span><span class="wsam-card-value"><?php echo wp_kses_post( wc_price( $wsam_referral->sum_commission( $affiliate->id, 'approved' ) ) ); ?></span></div>
 		<div class="wsam-card"><span class="wsam-card-label"><?php esc_html_e( 'Paid', 'woocommerce-smart-affiliate-manager' ); ?></span><span class="wsam-card-value"><?php echo wp_kses_post( wc_price( $wsam_referral->sum_commission( $affiliate->id, 'paid' ) ) ); ?></span></div>
 		<div class="wsam-card"><span class="wsam-card-label"><?php esc_html_e( 'Referrals', 'woocommerce-smart-affiliate-manager' ); ?></span><span class="wsam-card-value"><?php echo esc_html( number_format_i18n( $wsam_referral->count( (int) $affiliate->id ) ) ); ?></span></div>
 		<div class="wsam-card"><span class="wsam-card-label"><?php esc_html_e( 'Links', 'woocommerce-smart-affiliate-manager' ); ?></span><span class="wsam-card-value"><?php echo esc_html( number_format_i18n( $wsam_model->link_count( (int) $affiliate->id ) ) ); ?></span></div>

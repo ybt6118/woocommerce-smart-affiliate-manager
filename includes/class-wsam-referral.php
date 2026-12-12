@@ -213,6 +213,8 @@ class WSAM_Referral {
 			$params[] = $args['date_to'] . ' 23:59:59';
 		}
 
+		$where .= self::listed_sql( $table );
+
 		$allowed = array( 'id', 'created_at', 'commission_amount', 'order_total', 'status' );
 		$orderby = in_array( $args['orderby'], $allowed, true ) ? $args['orderby'] : 'created_at';
 		$order   = 'ASC' === strtoupper( $args['order'] ) ? 'ASC' : 'DESC';
@@ -227,6 +229,98 @@ class WSAM_Referral {
 
 		$prepared = $wpdb->prepare( $sql, $params ); // phpcs:ignore WordPress.DB.PreparedSQL
 		return $wpdb->get_results( $prepared );
+	}
+
+	/**
+	 * WooCommerce order statuses that are entitled to commission.
+	 *
+	 * @since 1.24.1
+	 *
+	 * @return string[] Status slugs without the "wc-" prefix.
+	 */
+	public static function commission_order_statuses() {
+		/**
+		 * Filters the order statuses whose referrals appear in commission lists and totals.
+		 *
+		 * @since 1.24.1
+		 *
+		 * @param string[] $statuses Status slugs without the "wc-" prefix.
+		 */
+		return array_map( 'sanitize_key', (array) apply_filters( 'wsam_commission_order_statuses', array( 'processing', 'completed' ) ) );
+	}
+
+	/**
+	 * SQL condition keeping only referrals that belong in the commission list:
+	 * the order is Processing or Completed. Failed, cancelled and refunded
+	 * orders are never listed, even if the commission was already paid.
+	 *
+	 * @since 1.24.1
+	 *
+	 * @param string $ref Referrals table name or alias.
+	 * @return string SQL starting with " AND", safe to pass through $wpdb->prepare().
+	 */
+	public static function listed_sql( $ref ) {
+		global $wpdb;
+		if ( ! function_exists( 'wc_get_order' ) ) {
+			return '';
+		}
+		$statuses = array();
+		foreach ( self::commission_order_statuses() as $status ) {
+			$statuses[] = "'" . esc_sql( 'wc-' . $status ) . "'";
+		}
+		$in   = $statuses ? implode( ',', $statuses ) : "''";
+		$util = 'Automattic\\WooCommerce\\Utilities\\OrderUtil';
+		if ( class_exists( $util ) && $util::custom_orders_table_usage_is_enabled() ) {
+			$exists = "SELECT 1 FROM {$wpdb->prefix}wc_orders o WHERE o.id = {$ref}.order_id AND o.status IN ({$in})";
+		} else {
+			$exists = "SELECT 1 FROM {$wpdb->posts} o WHERE o.ID = {$ref}.order_id AND o.post_status IN ({$in})";
+		}
+		return " AND EXISTS ( {$exists} )";
+	}
+
+	/**
+	 * Whether a referral belongs in the commission list (see listed_sql()).
+	 *
+	 * @since 1.24.1
+	 *
+	 * @param object $referral Referral row.
+	 * @return bool
+	 */
+	public static function is_listed( $referral ) {
+		if ( ! function_exists( 'wc_get_order' ) ) {
+			return true;
+		}
+		$order = $referral->order_id ? wc_get_order( (int) $referral->order_id ) : false;
+		return $order && $order->has_status( self::commission_order_statuses() );
+	}
+
+	/**
+	 * Status text to show for a referral: the WooCommerce order status, with
+	 * the commission state added only when it is not the normal one
+	 * (Processing = waiting, Completed = approved).
+	 *
+	 * @since 1.24.1
+	 *
+	 * @param object $referral Referral row.
+	 * @return string
+	 */
+	public static function status_label( $referral ) {
+		$order = ( $referral->order_id && function_exists( 'wc_get_order' ) ) ? wc_get_order( (int) $referral->order_id ) : false;
+		if ( ! $order ) {
+			return ucfirst( $referral->status );
+		}
+		$label  = wc_get_order_status_name( $order->get_status() );
+		$normal = 'completed' === $order->get_status() ? 'approved' : 'pending';
+		$extra  = array(
+			'paid'     => __( 'Paid', 'woocommerce-smart-affiliate-manager' ),
+			'rejected' => __( 'Rejected', 'woocommerce-smart-affiliate-manager' ),
+			'approved' => __( 'Approved', 'woocommerce-smart-affiliate-manager' ),
+			'pending'  => __( 'Not approved', 'woocommerce-smart-affiliate-manager' ),
+		);
+		if ( $referral->status !== $normal && isset( $extra[ $referral->status ] ) ) {
+			$label .= ' (' . $extra[ $referral->status ] . ')';
+		}
+		return $label;
 	}
 
 	/**
@@ -249,6 +343,7 @@ class WSAM_Referral {
 			$where   .= ' AND status = %s';
 			$params[] = $status;
 		}
+		$where .= self::listed_sql( $table );
 		$sql = "SELECT COALESCE(SUM(commission_amount),0) FROM {$table} {$where}";
 		if ( $params ) {
 			$sql = $wpdb->prepare( $sql, $params ); // phpcs:ignore WordPress.DB.PreparedSQL
@@ -268,7 +363,7 @@ class WSAM_Referral {
 	public function count_rows( $affiliate_id ) {
 		global $wpdb;
 		$table = WSAM_Database::referrals();
-		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE affiliate_id = %d", absint( $affiliate_id ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE affiliate_id = %d" . self::listed_sql( $table ), absint( $affiliate_id ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL
 	}
 
 	/**
@@ -291,6 +386,7 @@ class WSAM_Referral {
 			$where   .= ' AND status = %s';
 			$params[] = $status;
 		}
+		$where .= self::listed_sql( $table );
 		// Bonus rows (e.g. add-on upline commission) are not orders the
 		// affiliate referred themselves.
 		$bonus = self::bonus_sources();

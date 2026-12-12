@@ -8,7 +8,7 @@ Tested up to: 6.6
 Requires PHP: 7.4
 WC requires at least: 7.0
 WC tested up to: 9.0
-Stable tag: 1.24.0
+Stable tag: 1.24.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Copyright: © 2026 Uniczen Creation Sdn. Bhd. 201501023514 (1148843-X). All rights reserved.
@@ -83,6 +83,9 @@ Not through the obvious routes. Sharing to their own email address is rejected, 
 Only a salted hash of the IP is stored (configurable), never the raw IP.
 
 == Changelog ==
+
+= 1.24.1 =
+* Commission lists and totals now include only Processing and Completed orders (failed, cancelled, refunded and unpaid orders are never listed). The Status column shows the WooCommerce order status.
 
 = 1.24.0 =
 * Fixed: the affiliate's **Referrals** and **Payout History** tables now have **Previous / Next** buttons (20 rows per page). Before, the dashboard showed only the latest 20 and the reports shortcode the latest 100, with no way to see older records. No data was lost or changed.

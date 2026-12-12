@@ -40,7 +40,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 							<br><small><?php echo esc_html( $wsam_note ); ?></small>
 						<?php endif; ?>
 					</td>
-					<td><?php echo esc_html( ucfirst( $r->status ) ); ?></td>
+					<td><?php echo esc_html( WSAM_Referral::status_label( $r ) ); ?></td>
 					<td><?php echo esc_html( mysql2date( get_option( 'date_format' ), $r->created_at ) ); ?></td>
 				</tr>
 			<?php endforeach; ?>

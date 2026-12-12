@@ -871,12 +871,14 @@ class WSAM_Share_Earn {
 		$referrals  = WSAM_Database::referrals();
 		$affiliates = WSAM_Database::affiliates();
 
+		$listed = WSAM_Referral::listed_sql( 'r' );
+
 		$row = $wpdb->get_row(
 			$wpdb->prepare(
 				"SELECT COUNT(r.id) AS total, COALESCE(SUM(r.commission_amount),0) AS commission
 				 FROM {$referrals} r
 				 INNER JOIN {$affiliates} a ON a.id = r.affiliate_id
-				 WHERE a.group_id = %d", // phpcs:ignore WordPress.DB.PreparedSQL
+				 WHERE a.group_id = %d{$listed}", // phpcs:ignore WordPress.DB.PreparedSQL
 				$group_id
 			)
 		);

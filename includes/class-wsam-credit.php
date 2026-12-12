@@ -1164,11 +1164,13 @@ class WSAM_Credit {
 		$referrals = WSAM_Database::referrals();
 		$credits   = WSAM_Database::credits();
 
+		$listed = WSAM_Referral::listed_sql( 'r' );
+
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT r.* FROM {$referrals} r
 				 WHERE r.flagged = 1
-				 AND r.status IN ('pending','approved')
+				 AND r.status IN ('pending','approved'){$listed}
 				 AND NOT EXISTS (
 					SELECT 1 FROM {$credits} c WHERE c.entry_type = 'earn' AND c.referral_id = r.id
 				 )

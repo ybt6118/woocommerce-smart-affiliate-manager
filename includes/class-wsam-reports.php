@@ -74,6 +74,7 @@ class WSAM_Reports {
 			$where   .= ' AND created_at <= %s';
 			$params[] = $date_to . ' 23:59:59';
 		}
+		$where .= WSAM_Referral::listed_sql( $table );
 		$sql = "SELECT order_id, order_total FROM {$table} {$where}";
 		if ( $params ) {
 			$sql = $wpdb->prepare( $sql, $params ); // phpcs:ignore WordPress.DB.PreparedSQL
@@ -120,10 +121,11 @@ class WSAM_Reports {
 			$params[] = absint( $affiliate_id );
 		}
 		$params[] = absint( $limit );
+		$listed   = WSAM_Referral::listed_sql( 'r' );
 		$sql      = $wpdb->prepare(
 			"SELECT a.id, a.user_id, a.affiliate_code, a.payment_email, COALESCE(SUM(r.commission_amount),0) AS total
 			 FROM {$aff} a
-			 LEFT JOIN {$ref} r ON r.affiliate_id = a.id AND r.status IN ('approved','paid')
+			 LEFT JOIN {$ref} r ON r.affiliate_id = a.id AND r.status IN ('approved','paid'){$listed}
 			 {$where}
 			 GROUP BY a.id
 			 ORDER BY total DESC
@@ -267,9 +269,10 @@ class WSAM_Reports {
 		}
 		$ref          = WSAM_Database::referrals();
 		$placeholders = implode( ',', array_fill( 0, count( $affiliate_ids ), '%d' ) );
+		$listed       = WSAM_Referral::listed_sql( $ref );
 		$rows         = $wpdb->get_results( // phpcs:ignore WordPress.DB.PreparedSQL
 			$wpdb->prepare( // phpcs:ignore WordPress.DB.PreparedSQL
-				"SELECT affiliate_id, order_id, order_total, commission_amount FROM {$ref} WHERE affiliate_id IN ({$placeholders}) AND status IN ('approved','paid') ORDER BY created_at DESC",
+				"SELECT affiliate_id, order_id, order_total, commission_amount FROM {$ref} WHERE affiliate_id IN ({$placeholders}) AND status IN ('approved','paid'){$listed} ORDER BY created_at DESC",
 				$affiliate_ids
 			)
 		);

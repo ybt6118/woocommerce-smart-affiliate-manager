@@ -185,7 +185,7 @@ class WSAM_Referrals_List_Table extends WP_List_Table {
 	 * @return string
 	 */
 	protected function column_status( $item ) {
-		return esc_html( ucfirst( $item->status ) );
+		return esc_html( WSAM_Referral::status_label( $item ) );
 	}
 
 	/**

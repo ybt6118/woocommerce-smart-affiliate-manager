@@ -862,10 +862,15 @@ class WSAM_Admin {
 		$referrals = ( new WSAM_Referral() )->get_by_order( $order->get_id() );
 		if ( $referrals ) {
 			foreach ( $referrals as $ref ) {
+				if ( ! WSAM_Referral::is_listed( $ref ) ) {
+					/* translators: %s: order status */
+					echo '<p>' . esc_html( sprintf( __( 'No commission: order is %s.', 'woocommerce-smart-affiliate-manager' ), wc_get_order_status_name( $order->get_status() ) ) ) . '</p>';
+					break;
+				}
 				$note  = WSAM_Referral::commission_note( $ref, 'admin' );
 				$label = '' !== $note ? $note . ':' : __( 'Commission:', 'woocommerce-smart-affiliate-manager' );
 				$owner = WSAM_Referral::is_bonus_referral( $ref ) ? ( new WSAM_Affiliate() )->get( (int) $ref->affiliate_id ) : null;
-				echo '<p><strong>' . esc_html( $label ) . '</strong> ' . wp_kses_post( wc_price( (float) $ref->commission_amount ) ) . ' (' . esc_html( $ref->status ) . ')' . ( $owner ? ' &mdash; ' . esc_html( $owner->affiliate_code ) : '' ) . '</p>';
+				echo '<p><strong>' . esc_html( $label ) . '</strong> ' . wp_kses_post( wc_price( (float) $ref->commission_amount ) ) . ' (' . esc_html( WSAM_Referral::status_label( $ref ) ) . ')' . ( $owner ? ' &mdash; ' . esc_html( $owner->affiliate_code ) : '' ) . '</p>';
 			}
 		}
 	}
@@ -938,9 +943,9 @@ class WSAM_Admin {
 		echo WSAM_Affiliate::admin_label( $affiliate, $affiliate_id ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped in admin_label().
 
 		$referrals = ( new WSAM_Referral() )->get_by_order( $order->get_id() );
-		if ( $referrals ) {
+		if ( $referrals && WSAM_Referral::is_listed( $referrals[0] ) ) {
 			$ref = $referrals[0];
-			echo '<br><small>' . wp_kses_post( wc_price( (float) $ref->commission_amount ) ) . ' (' . esc_html( $ref->status ) . ')</small>';
+			echo '<br><small>' . wp_kses_post( wc_price( (float) $ref->commission_amount ) ) . ' (' . esc_html( WSAM_Referral::status_label( $ref ) ) . ')</small>';
 		}
 	}
 

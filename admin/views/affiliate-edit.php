@@ -35,8 +35,8 @@ $referral = new WSAM_Referral();
 	<?php include __DIR__ . '/partial-resend-notice.php'; ?>
 
 	<div class="wsam-cards">
-		<div class="wsam-card"><span class="wsam-card-label"><?php esc_html_e( 'Pending', 'woocommerce-smart-affiliate-manager' ); ?></span><span class="wsam-card-value"><?php echo wp_kses_post( wc_price( $referral->sum_commission( $affiliate->id, 'pending' ) ) ); ?></span></div>
-		<div class="wsam-card"><span class="wsam-card-label"><?php esc_html_e( 'Approved', 'woocommerce-smart-affiliate-manager' ); ?></span><span class="wsam-card-value"><?php echo wp_kses_post( wc_price( $referral->sum_commission( $affiliate->id, 'approved' ) ) ); ?></span></div>
+		<div class="wsam-card"><span class="wsam-card-label"><?php esc_html_e( 'Processing', 'woocommerce-smart-affiliate-manager' ); ?></span><span class="wsam-card-value"><?php echo wp_kses_post( wc_price( $referral->sum_commission( $affiliate->id, 'pending' ) ) ); ?></span></div>
+		<div class="wsam-card"><span class="wsam-card-label"><?php esc_html_e( 'Completed', 'woocommerce-smart-affiliate-manager' ); ?></span><span class="wsam-card-value"><?php echo wp_kses_post( wc_price( $referral->sum_commission( $affiliate->id, 'approved' ) ) ); ?></span></div>
 		<div class="wsam-card"><span class="wsam-card-label"><?php esc_html_e( 'Paid', 'woocommerce-smart-affiliate-manager' ); ?></span><span class="wsam-card-value"><?php echo wp_kses_post( wc_price( $referral->sum_commission( $affiliate->id, 'paid' ) ) ); ?></span></div>
 	</div>
 

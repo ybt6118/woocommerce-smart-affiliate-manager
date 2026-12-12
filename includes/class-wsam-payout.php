@@ -396,7 +396,7 @@ class WSAM_Payout {
 			return false;
 		}
 
-		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id, commission_amount FROM {$ref_table} WHERE affiliate_id = %d AND status = 'approved'", absint( $affiliate_id ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id, commission_amount FROM {$ref_table} WHERE affiliate_id = %d AND status = 'approved'" . WSAM_Referral::listed_sql( $ref_table ), absint( $affiliate_id ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL
 		if ( ! $rows ) {
 			return false;
 		}
