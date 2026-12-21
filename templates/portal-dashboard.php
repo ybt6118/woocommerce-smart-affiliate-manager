@@ -95,10 +95,10 @@ $hide_bank       = $credit_reward && $settings->is_enabled( 'credit_hide_bank_fi
 			<tbody>
 			<?php if ( $top_links ) : ?>
 				<?php foreach ( $top_links as $l ) : ?>
-					<tr><td><?php echo esc_html( $l->link_slug ); ?></td><td><?php echo (int) $l->clicks_count; ?></td><td><?php echo (int) $l->conversions_count; ?></td></tr>
+					<tr><td data-label="<?php esc_attr_e( 'Slug', 'woocommerce-smart-affiliate-manager' ); ?>"><?php echo esc_html( $l->link_slug ); ?></td><td data-label="<?php esc_attr_e( 'Clicks', 'woocommerce-smart-affiliate-manager' ); ?>"><?php echo (int) $l->clicks_count; ?></td><td data-label="<?php esc_attr_e( 'Conversions', 'woocommerce-smart-affiliate-manager' ); ?>"><?php echo (int) $l->conversions_count; ?></td></tr>
 				<?php endforeach; ?>
 			<?php else : ?>
-				<tr><td colspan="3"><?php esc_html_e( 'No link activity yet.', 'woocommerce-smart-affiliate-manager' ); ?></td></tr>
+				<tr><td colspan="3" class="wsam-empty-cell"><?php esc_html_e( 'No link activity yet.', 'woocommerce-smart-affiliate-manager' ); ?></td></tr>
 			<?php endif; ?>
 			</tbody>
 		</table>

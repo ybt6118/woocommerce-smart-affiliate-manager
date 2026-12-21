@@ -84,6 +84,10 @@ New versions appear on the Plugins page when a new GitHub release is published t
 
 ## Changelog
 
+### 1.24.2
+
+- Affiliate portal tables now read cleanly on phones. Below 782px wide, each row of Products Assigned, Your Links, Top Performing Links, Referrals, Payout History and the Share & Earn tables becomes a labelled card, so columns are no longer squeezed to one letter per line. Links show the full-width link with its Copy button, a Select all tick box sits above the cards, and Bulk actions stay on one line. Desktop layout is unchanged, apart from table headings and words no longer breaking mid-word on themes that force it.
+
 ### 1.24.1
 
 - Commission lists and totals now include only Processing and Completed orders (failed, cancelled, refunded and unpaid orders are never listed). The Status column shows the WooCommerce order status.

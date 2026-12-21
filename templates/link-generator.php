@@ -134,19 +134,19 @@ $show_category      = $allow_category && ! empty( $allowed_categories );
 		<p class="wsam-assigned-intro"><small><?php esc_html_e( 'The store has made these products and categories available for you to promote. Any customer discount shown is applied automatically when someone buys through your link.', 'woocommerce-smart-affiliate-manager' ); ?></small></p>
 		<table class="wsam-table wsam-assigned-table">
 			<thead><tr>
-				<th><?php esc_html_e( 'Type', 'woocommerce-smart-affiliate-manager' ); ?></th>
+				<th class="wsam-col-type"><?php esc_html_e( 'Type', 'woocommerce-smart-affiliate-manager' ); ?></th>
 				<th><?php esc_html_e( 'Product / Category', 'woocommerce-smart-affiliate-manager' ); ?></th>
 				<th><?php esc_html_e( 'Customer discount', 'woocommerce-smart-affiliate-manager' ); ?></th>
 			</tr></thead>
 			<tbody>
 				<?php if ( empty( $assigned_rows ) ) : ?>
-					<tr><td colspan="3"><?php esc_html_e( 'No specific products assigned yet.', 'woocommerce-smart-affiliate-manager' ); ?></td></tr>
+					<tr><td colspan="3" class="wsam-empty-cell"><?php esc_html_e( 'No specific products assigned yet.', 'woocommerce-smart-affiliate-manager' ); ?></td></tr>
 				<?php else : ?>
 					<?php foreach ( $assigned_rows as $ar ) : ?>
 						<tr>
-							<td><?php echo esc_html( $ar['type'] ); ?></td>
-							<td><?php echo esc_html( $ar['label'] ); ?></td>
-							<td><?php echo esc_html( $ar['discount'] ); ?></td>
+							<td class="wsam-col-type" data-label="<?php esc_attr_e( 'Type', 'woocommerce-smart-affiliate-manager' ); ?>"><?php echo esc_html( $ar['type'] ); ?></td>
+							<td data-label="<?php esc_attr_e( 'Product / Category', 'woocommerce-smart-affiliate-manager' ); ?>"><?php echo esc_html( $ar['label'] ); ?></td>
+							<td data-label="<?php esc_attr_e( 'Customer discount', 'woocommerce-smart-affiliate-manager' ); ?>"><?php echo esc_html( $ar['discount'] ); ?></td>
 						</tr>
 					<?php endforeach; ?>
 				<?php endif; ?>
@@ -171,11 +171,11 @@ $show_category      = $allow_category && ! empty( $allowed_categories );
 			<span class="wsam-bulk-count" aria-live="polite"></span>
 		</div>
 
-		<table class="wsam-table">
+		<table class="wsam-table wsam-links-table">
 			<thead><tr>
-				<th class="wsam-col-check"><input type="checkbox" class="wsam-select-all" aria-label="<?php esc_attr_e( 'Select all', 'woocommerce-smart-affiliate-manager' ); ?>" /></th>
-				<th><?php esc_html_e( 'Type', 'woocommerce-smart-affiliate-manager' ); ?></th>
-				<th><?php esc_html_e( 'URL', 'woocommerce-smart-affiliate-manager' ); ?></th>
+				<th class="wsam-col-check"><label class="wsam-select-all-label"><input type="checkbox" class="wsam-select-all" aria-label="<?php esc_attr_e( 'Select all', 'woocommerce-smart-affiliate-manager' ); ?>" /><span class="wsam-mobile-only" aria-hidden="true"><?php esc_html_e( 'Select all', 'woocommerce-smart-affiliate-manager' ); ?></span></label></th>
+				<th class="wsam-col-type"><?php esc_html_e( 'Type', 'woocommerce-smart-affiliate-manager' ); ?></th>
+				<th class="wsam-col-url"><?php esc_html_e( 'URL', 'woocommerce-smart-affiliate-manager' ); ?></th>
 				<th><?php esc_html_e( 'Clicks', 'woocommerce-smart-affiliate-manager' ); ?></th>
 				<th><?php esc_html_e( 'Conv.', 'woocommerce-smart-affiliate-manager' ); ?></th>
 				<th><?php esc_html_e( 'Status', 'woocommerce-smart-affiliate-manager' ); ?></th>
@@ -185,20 +185,20 @@ $show_category      = $allow_category && ! empty( $allowed_categories );
 			<?php foreach ( $links as $link ) : ?>
 				<?php $url = $link_manager->build_url( $link, $referral_code ); ?>
 				<tr>
-					<td class="wsam-col-check"><input type="checkbox" class="wsam-row-check" name="link_ids[]" value="<?php echo (int) $link->id; ?>" aria-label="<?php esc_attr_e( 'Select link', 'woocommerce-smart-affiliate-manager' ); ?>" /></td>
-					<td><?php echo esc_html( ucfirst( $link->link_type ) ); ?></td>
-					<td>
+					<td class="wsam-col-check" data-label="<?php esc_attr_e( 'Select', 'woocommerce-smart-affiliate-manager' ); ?>"><input type="checkbox" class="wsam-row-check" name="link_ids[]" value="<?php echo (int) $link->id; ?>" aria-label="<?php esc_attr_e( 'Select link', 'woocommerce-smart-affiliate-manager' ); ?>" /></td>
+					<td class="wsam-col-type" data-label="<?php esc_attr_e( 'Type', 'woocommerce-smart-affiliate-manager' ); ?>"><?php echo esc_html( ucfirst( $link->link_type ) ); ?></td>
+					<td class="wsam-col-url" data-label="<?php esc_attr_e( 'URL', 'woocommerce-smart-affiliate-manager' ); ?>">
 						<div class="wsam-link-row">
 							<input type="text" class="wsam-copy-input" readonly value="<?php echo esc_attr( $url ); ?>" />
 							<button type="button" class="wsam-copy-btn" data-clip="<?php echo esc_attr( $url ); ?>"><?php esc_html_e( 'Copy', 'woocommerce-smart-affiliate-manager' ); ?></button>
 						</div>
 					</td>
-					<td><?php echo (int) $link->clicks_count; ?></td>
-					<td><?php echo (int) $link->conversions_count; ?></td>
-					<td>
+					<td data-label="<?php esc_attr_e( 'Clicks', 'woocommerce-smart-affiliate-manager' ); ?>"><?php echo (int) $link->clicks_count; ?></td>
+					<td data-label="<?php esc_attr_e( 'Conversions', 'woocommerce-smart-affiliate-manager' ); ?>"><?php echo (int) $link->conversions_count; ?></td>
+					<td data-label="<?php esc_attr_e( 'Status', 'woocommerce-smart-affiliate-manager' ); ?>">
 						<span class="wsam-status wsam-status-<?php echo esc_attr( $link->status ); ?>"><?php echo esc_html( ucfirst( $link->status ) ); ?></span>
 					</td>
-					<td>
+					<td class="wsam-col-actions">
 						<div class="wsam-link-actions">
 							<?php if ( 'active' === $link->status ) : ?>
 								<button type="submit" name="wsam_disable_link" value="<?php echo (int) $link->id; ?>" class="wsam-btn-mini"><?php esc_html_e( 'Disable', 'woocommerce-smart-affiliate-manager' ); ?></button>
