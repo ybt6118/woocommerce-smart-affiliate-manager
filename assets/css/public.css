@@ -211,3 +211,83 @@
 .wsam-pager{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px;margin:0 0 32px}
 .wsam-pager-link{padding:10px 18px;border:1px solid var(--card-border);border-radius:8px;background:#fff;text-decoration:none}
 .wsam-pager-info{font-size:13px;color:var(--gray-600)}
+
+/* ==========================================================================
+ * Phone & small-tablet layout for the portal tables (1.24.2)
+ * Below 782px each table row becomes a labelled card, so columns are never
+ * squeezed into one letter per line. Labels come from each cell's
+ * data-label attribute. Desktop layout above 782px is unchanged.
+ * ========================================================================== */
+.wsam-portal .wsam-table th,
+.wsam-portal .wsam-table td{word-break:normal;overflow-wrap:break-word;hyphens:manual}
+.wsam-portal table.wsam-table{table-layout:auto}
+.wsam-portal .wsam-col-type{white-space:nowrap}
+.wsam-portal .wsam-mobile-only{display:none}
+.wsam-portal .wsam-select-all-label{display:inline-flex;align-items:center;gap:8px;margin:0;font:inherit;cursor:pointer}
+
+@media (max-width:782px){
+	.wsam-portal h3{font-size:22px}
+	.wsam-portal h4{font-size:18px}
+
+	.wsam-portal table.wsam-table,
+	.wsam-portal table.wsam-table thead,
+	.wsam-portal table.wsam-table tbody,
+	.wsam-portal table.wsam-table tr,
+	.wsam-portal table.wsam-table th,
+	.wsam-portal table.wsam-table td{display:block;width:100%;max-width:100%}
+	.wsam-portal table.wsam-table{border:none;border-radius:0;background:transparent;overflow:visible;margin:12px 0 20px;min-width:0;table-layout:auto}
+
+	/* Column headings are replaced by the labels inside each card. */
+	.wsam-portal table.wsam-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+
+	.wsam-portal table.wsam-table tbody tr{
+		background:#fff;border:1px solid var(--card-border);border-radius:12px;
+		padding:4px 16px;margin:0 0 12px;box-shadow:var(--shadow-sm)
+	}
+	.wsam-portal table.wsam-table tbody tr:hover{background:#fff}
+	.wsam-portal table.wsam-table tbody td{
+		display:flow-root;border:none;border-bottom:1px solid var(--gray-100);
+		padding:10px 0 10px 42%;min-height:44px;text-align:right;font-size:15px;line-height:1.5;
+		background:transparent
+	}
+	.wsam-portal table.wsam-table tbody td:last-child{border-bottom:none}
+	.wsam-portal table.wsam-table tbody td::before{
+		content:attr(data-label);float:left;width:68.9%;margin-left:-72.4%;padding-right:8px;box-sizing:border-box;
+		/* 42% of the cell = 72.4% of its content box; 40% = 68.9% */
+		text-align:left;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;
+		color:var(--gray-600);line-height:1.6;white-space:normal
+	}
+	.wsam-portal table.wsam-table tbody td:not([data-label])::before{content:none}
+	.wsam-portal table.wsam-table tbody td.wsam-empty-cell,
+	.wsam-portal table.wsam-table tbody td:not([data-label]){padding-left:0;text-align:left}
+	.wsam-portal table.wsam-table tbody td.wsam-col-type{white-space:normal}
+
+	/* ---- Your Links cards ---- */
+	.wsam-portal table.wsam-links-table thead{position:static;width:100%;height:auto;overflow:visible;clip:auto;clip-path:none;white-space:normal}
+	.wsam-portal table.wsam-links-table thead tr{display:block;background:transparent;border:none;padding:0;margin:0 0 8px}
+	.wsam-portal table.wsam-links-table thead th{display:none}
+	.wsam-portal table.wsam-links-table thead th.wsam-col-check{display:block;background:transparent;border:none;padding:4px 0;text-transform:none;letter-spacing:0;font-size:14px;color:var(--gray-900);text-align:left}
+	.wsam-portal .wsam-links-table .wsam-mobile-only{display:inline}
+	.wsam-portal .wsam-links-table td.wsam-col-check{text-align:right}
+	.wsam-portal .wsam-col-check input{width:22px;height:22px}
+
+	/* URL: label on top, link and Copy button side by side underneath. */
+	.wsam-portal table.wsam-links-table tbody td.wsam-col-url{padding:10px 0 12px;text-align:left}
+	.wsam-portal table.wsam-links-table tbody td.wsam-col-url::before{float:none;display:block;width:auto;margin:0 0 6px;padding:0}
+	.wsam-portal .wsam-links-table td.wsam-col-url .wsam-link-row{display:flex;gap:8px;width:100%}
+	.wsam-portal .wsam-links-table td.wsam-col-url .wsam-copy-input{flex:1 1 auto;width:auto;min-width:0;max-width:none;margin:0;text-overflow:ellipsis;font-size:14px;padding:0 12px}
+	.wsam-portal .wsam-links-table td.wsam-col-url .wsam-copy-btn{flex:0 0 auto;width:auto;margin:0}
+
+	/* Row buttons span the card. */
+	.wsam-portal table.wsam-links-table tbody td.wsam-col-actions{padding:12px 0}
+	.wsam-portal .wsam-links-table .wsam-link-actions{justify-content:space-between}
+	.wsam-portal .wsam-links-table .wsam-link-actions .wsam-btn-mini{min-width:110px}
+
+	/* Bulk actions: dropdown and Apply on one line. */
+	.wsam-portal .wsam-bulk-action{flex:1 1 160px;min-width:0;height:44px}
+	.wsam-portal .wsam-bulk-apply{flex:0 0 auto;height:44px}
+	.wsam-portal .wsam-bulk-count{flex:0 0 auto}
+
+	/* Copy buttons inside cards keep their natural width. */
+	.wsam-portal table.wsam-table td .wsam-copy-btn{width:auto}
+}

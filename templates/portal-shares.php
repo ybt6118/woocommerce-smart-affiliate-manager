@@ -114,20 +114,20 @@ $wsam_credit_labels = WSAM_Credit::entry_labels();
 			}
 			?>
 			<tr>
-				<td><?php echo esc_html( mysql2date( get_option( 'date_format' ) . ' H:i', $wsam_row->created_at ) ); ?></td>
-				<td>
+				<td data-label="<?php esc_attr_e( 'Date', 'woocommerce-smart-affiliate-manager' ); ?>"><?php echo esc_html( mysql2date( get_option( 'date_format' ) . ' H:i', $wsam_row->created_at ) ); ?></td>
+				<td data-label="<?php esc_attr_e( 'Product', 'woocommerce-smart-affiliate-manager' ); ?>">
 					<?php if ( $wsam_product_name && $wsam_row->product_id ) : ?>
 						<a href="<?php echo esc_url( (string) get_permalink( (int) $wsam_row->product_id ) ); ?>"><?php echo esc_html( $wsam_product_name ); ?></a>
 					<?php else : ?>
 						<?php esc_html_e( 'Store-wide', 'woocommerce-smart-affiliate-manager' ); ?>
 					<?php endif; ?>
 				</td>
-				<td>
+				<td data-label="<?php esc_attr_e( 'Channel', 'woocommerce-smart-affiliate-manager' ); ?>">
 					<span class="wsam-share-channel wsam-share-channel-<?php echo esc_attr( $wsam_row->channel ); ?>">
 						<?php echo esc_html( isset( $wsam_share_labels[ $wsam_row->channel ] ) ? $wsam_share_labels[ $wsam_row->channel ] : $wsam_row->channel ); ?>
 					</span>
 				</td>
-				<td>
+				<td data-label="<?php esc_attr_e( 'Link', 'woocommerce-smart-affiliate-manager' ); ?>">
 					<?php if ( $wsam_row_url ) : ?>
 						<button type="button" class="wsam-copy-btn" data-clip="<?php echo esc_attr( $wsam_row_url ); ?>"><?php esc_html_e( 'Copy', 'woocommerce-smart-affiliate-manager' ); ?></button>
 					<?php else : ?>
@@ -137,7 +137,7 @@ $wsam_credit_labels = WSAM_Credit::entry_labels();
 			</tr>
 		<?php endforeach; ?>
 	<?php else : ?>
-		<tr><td colspan="4"><?php esc_html_e( 'You have not shared any products yet. Open any product page and use the Share &amp; Earn box.', 'woocommerce-smart-affiliate-manager' ); ?></td></tr>
+		<tr><td colspan="4" class="wsam-empty-cell"><?php esc_html_e( 'You have not shared any products yet. Open any product page and use the Share &amp; Earn box.', 'woocommerce-smart-affiliate-manager' ); ?></td></tr>
 	<?php endif; ?>
 	</tbody>
 </table>
@@ -159,16 +159,16 @@ $wsam_credit_labels = WSAM_Credit::entry_labels();
 		<?php if ( $wsam_credit_rows ) : ?>
 			<?php foreach ( $wsam_credit_rows as $wsam_entry ) : ?>
 				<tr>
-					<td><?php echo esc_html( mysql2date( get_option( 'date_format' ), $wsam_entry->created_at ) ); ?></td>
-					<td>
+					<td data-label="<?php esc_attr_e( 'Date', 'woocommerce-smart-affiliate-manager' ); ?>"><?php echo esc_html( mysql2date( get_option( 'date_format' ), $wsam_entry->created_at ) ); ?></td>
+					<td data-label="<?php esc_attr_e( 'Type', 'woocommerce-smart-affiliate-manager' ); ?>">
 						<span class="wsam-share-channel wsam-credit-type-<?php echo esc_attr( $wsam_entry->entry_type ); ?>">
 							<?php echo esc_html( isset( $wsam_credit_labels[ $wsam_entry->entry_type ] ) ? $wsam_credit_labels[ $wsam_entry->entry_type ] : $wsam_entry->entry_type ); ?>
 						</span>
 					</td>
 					<?php $wsam_is_lot = in_array( $wsam_entry->entry_type, WSAM_Credit::lot_types(), true ); ?>
-					<td><?php echo wp_kses_post( ( $wsam_is_lot ? '+ ' : '&minus; ' ) . WSAM_Points::price( (float) $wsam_entry->amount ) ); ?></td>
-					<td><?php echo $wsam_is_lot ? wp_kses_post( WSAM_Points::price( (float) $wsam_entry->remaining ) ) : '&mdash;'; ?></td>
-					<td>
+					<td data-label="<?php esc_attr_e( 'Amount', 'woocommerce-smart-affiliate-manager' ); ?>"><?php echo wp_kses_post( ( $wsam_is_lot ? '+ ' : '&minus; ' ) . WSAM_Points::price( (float) $wsam_entry->amount ) ); ?></td>
+					<td data-label="<?php esc_attr_e( 'Remaining', 'woocommerce-smart-affiliate-manager' ); ?>"><?php echo $wsam_is_lot ? wp_kses_post( WSAM_Points::price( (float) $wsam_entry->remaining ) ) : '&mdash;'; ?></td>
+					<td data-label="<?php esc_attr_e( 'Expires', 'woocommerce-smart-affiliate-manager' ); ?>">
 						<?php
 						if ( $wsam_is_lot && $wsam_entry->available_at && $wsam_entry->available_at > current_time( 'mysql' ) ) {
 							printf(
@@ -183,11 +183,11 @@ $wsam_credit_labels = WSAM_Credit::entry_labels();
 						}
 						?>
 					</td>
-					<td><?php echo esc_html( $wsam_entry->note ); ?></td>
+					<td data-label="<?php esc_attr_e( 'Details', 'woocommerce-smart-affiliate-manager' ); ?>"><?php echo esc_html( $wsam_entry->note ); ?></td>
 				</tr>
 			<?php endforeach; ?>
 		<?php else : ?>
-			<tr><td colspan="6"><?php esc_html_e( 'No credit activity yet.', 'woocommerce-smart-affiliate-manager' ); ?></td></tr>
+			<tr><td colspan="6" class="wsam-empty-cell"><?php esc_html_e( 'No credit activity yet.', 'woocommerce-smart-affiliate-manager' ); ?></td></tr>
 		<?php endif; ?>
 		</tbody>
 	</table>
